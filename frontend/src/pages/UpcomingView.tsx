@@ -1,10 +1,13 @@
 import React from 'react';
 import type { Task } from '../types/task';
+import type { GoalDetail } from '../types/goal';
 import { TaskList } from '../components/dashboard/TaskList';
+import { addDays, getTodayLocalDate } from '../utils/date';
 import { CalendarDays, Plus } from 'lucide-react';
 
 interface UpcomingViewProps {
   tasks: Task[];
+  goalsById?: Record<number, GoalDetail>;
   onToggleComplete: (task: Task) => void;
   onEdit: (task: Task) => void;
   onDelete: (taskId: number) => void;
@@ -13,15 +16,14 @@ interface UpcomingViewProps {
 
 export const UpcomingView: React.FC<UpcomingViewProps> = ({
   tasks,
+  goalsById,
   onToggleComplete,
   onEdit,
   onDelete,
   onOpenAddTask,
 }) => {
-  const todayStr = new Date().toISOString().split('T')[0];
-  const tomorrowObj = new Date();
-  tomorrowObj.setDate(tomorrowObj.getDate() + 1);
-  const tomorrowStr = tomorrowObj.toISOString().split('T')[0];
+  const todayStr = getTodayLocalDate();
+  const tomorrowStr = addDays(todayStr, 1);
 
   const upcomingTasks = tasks.filter((t) => !t.completed && (t.due_date ? t.due_date > todayStr : false));
   const tomorrowTasks = upcomingTasks.filter((t) => t.due_date === tomorrowStr);
@@ -33,12 +35,12 @@ export const UpcomingView: React.FC<UpcomingViewProps> = ({
         <div className="view-header-main">
           <div>
             <div className="view-date-chip">
-              <CalendarDays size={14} /> Schedule Overview
+              <CalendarDays size={14} /> Schedule overview
             </div>
             <h2 className="view-page-title">Upcoming Tasks</h2>
           </div>
           <button type="button" className="btn btn-primary" onClick={onOpenAddTask}>
-            <Plus size={16} /> Add Task
+            <Plus size={16} /> Add task
           </button>
         </div>
       </div>
@@ -47,6 +49,7 @@ export const UpcomingView: React.FC<UpcomingViewProps> = ({
         <TaskList
           title="Tomorrow"
           tasks={tomorrowTasks}
+          goalsById={goalsById}
           onToggleComplete={onToggleComplete}
           onEdit={onEdit}
           onDelete={onDelete}
@@ -56,6 +59,7 @@ export const UpcomingView: React.FC<UpcomingViewProps> = ({
         <TaskList
           title="Later"
           tasks={laterTasks}
+          goalsById={goalsById}
           onToggleComplete={onToggleComplete}
           onEdit={onEdit}
           onDelete={onDelete}

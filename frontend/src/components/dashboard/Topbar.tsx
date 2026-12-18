@@ -1,62 +1,55 @@
 import React from 'react';
-import { Search, Plus, Bell, ChevronDown } from 'lucide-react';
+import { Plus, Calendar, Menu } from 'lucide-react';
 
 interface TopbarProps {
-  title?: string;
+  title: string;
   onOpenAddTask: () => void;
-  onOpenSearch?: () => void;
+  onToggleMobileNav?: () => void;
+  userName?: string;
 }
 
 export const Topbar: React.FC<TopbarProps> = ({
+  title,
   onOpenAddTask,
-  onOpenSearch,
+  onToggleMobileNav,
+  userName = 'Rishi',
 }) => {
+  const currentDateFormatted = new Date().toLocaleDateString('en-US', {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+  });
+
+  const initial = (userName || 'R').trim().charAt(0).toUpperCase();
+
   return (
     <header className="app-topbar">
-      {/* Search Bar with Ctrl+K shortcut */}
-      <div className="topbar-search-box" onClick={onOpenSearch}>
-        <Search size={16} />
-        <input
-          type="text"
-          placeholder="Search goals, tasks, notes..."
-          readOnly
-          onClick={onOpenSearch}
-        />
-        <span className="kbd-badge">Ctrl K</span>
+      <div className="topbar-left">
+        {onToggleMobileNav && (
+          <button
+            type="button"
+            className="mobile-menu-btn"
+            onClick={onToggleMobileNav}
+            aria-label="Open mobile navigation menu"
+          >
+            <Menu size={20} />
+          </button>
+        )}
+        <h1 className="topbar-title">{title}</h1>
       </div>
 
-      {/* Topbar Actions */}
-      <div className="topbar-actions">
-        {/* + New Button */}
-        <button
-          type="button"
-          className="btn-topbar-new"
-          onClick={onOpenAddTask}
-        >
-          <Plus size={16} strokeWidth={2.5} />
-          <span>New</span>
+      <div className="topbar-right">
+        <div className="topbar-date">
+          <Calendar size={14} />
+          <span>{currentDateFormatted}</span>
+        </div>
+
+        <button type="button" className="btn btn-primary btn-sm topbar-add-btn" onClick={onOpenAddTask}>
+          <Plus size={15} /> <span>Add task</span>
         </button>
 
-        {/* Notifications Icon Button */}
-        <button
-          type="button"
-          className="topbar-icon-btn"
-          aria-label="Notifications"
-          onClick={() => alert('No new urgent notifications. All systems on track!')}
-        >
-          <Bell size={18} />
-          <span className="topbar-badge-dot" />
-        </button>
-
-        {/* User Profile */}
-        <div className="topbar-user-profile" title="Rishi Jha (Student & Developer)">
-          <div className="topbar-avatar">
-            <span>R</span>
-          </div>
-          <div className="topbar-username">
-            <span>Rishi Jha</span>
-            <ChevronDown size={14} color="#64748B" />
-          </div>
+        <div className="topbar-avatar" title={userName}>
+          {initial}
         </div>
       </div>
     </header>

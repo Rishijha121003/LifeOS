@@ -1,5 +1,5 @@
 export type PriorityLevel = 'low' | 'medium' | 'high';
-export type TaskExecutionStatus = 'NOT_STARTED' | 'IN_PROGRESS' | 'COMPLETED' | 'SKIPPED' | 'MISSED';
+export type TimeBlock = 'morning' | 'afternoon' | 'evening';
 
 export interface Task {
   id: number;
@@ -9,15 +9,16 @@ export interface Task {
   due_time?: string | null; // HH:MM or HH:MM:SS
   priority: PriorityLevel;
   completed: boolean;
-  status?: TaskExecutionStatus;
+  skipped?: boolean;
   estimated_duration_minutes?: number;
-  actual_duration_minutes?: number;
   rescheduled_from_date?: string | null;
   rescheduled_count?: number;
+  original_due_date?: string | null;
   goal_id?: number | null;
-  milestone_id?: number | null;
-  created_at?: string;
-  updated_at?: string;
+  time_block?: TimeBlock | null;
+  plan_order?: number;
+  created_at: string;
+  updated_at: string;
 }
 
 export interface TaskCreatePayload {
@@ -26,11 +27,10 @@ export interface TaskCreatePayload {
   due_date?: string | null;
   due_time?: string | null;
   priority: PriorityLevel;
-  status?: TaskExecutionStatus;
   estimated_duration_minutes?: number;
-  actual_duration_minutes?: number;
   goal_id?: number | null;
-  milestone_id?: number | null;
+  time_block?: TimeBlock | null;
+  plan_order?: number;
 }
 
 export interface TaskUpdatePayload {
@@ -40,27 +40,38 @@ export interface TaskUpdatePayload {
   due_time?: string | null;
   priority?: PriorityLevel;
   completed?: boolean;
-  status?: TaskExecutionStatus;
+  skipped?: boolean;
   estimated_duration_minutes?: number;
-  actual_duration_minutes?: number;
   rescheduled_from_date?: string | null;
   rescheduled_count?: number;
+  original_due_date?: string | null;
   goal_id?: number | null;
-  milestone_id?: number | null;
+  time_block?: TimeBlock | null;
+  plan_order?: number;
+}
+
+export interface TaskReorderItem {
+  id: number;
+  time_block: TimeBlock | null;
+  plan_order: number;
 }
 
 export type ActiveTab =
-  | 'dashboard'
-  | 'goals'
-  | 'tasks'
-  | 'routine-planner'
-  | 'calendar'
-  | 'focus'
-  | 'analytics'
-  | 'ai-assistant'
-  | 'habits'
+  | 'today'
+  | 'day'
+  | 'health'
+  | 'money'
+  | 'ai'
   | 'notes'
-  | 'resources'
-  | 'reschedule'
-  | 'settings';
-
+  | 'reports'
+  | 'growth'
+  | 'settings'
+  | 'dashboard'
+  | 'planner'
+  | 'journeys'
+  | 'upcoming'
+  | 'completed'
+  | 'habits'
+  | 'trackers'
+  | 'goals'
+  | 'progress';

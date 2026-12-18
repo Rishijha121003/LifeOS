@@ -30,41 +30,23 @@ class WorkloadVsCapacityStats(BaseModel):
     available_capacity_minutes_today: int
     capacity_variance_minutes: int
 
-class PlanningAccuracyStats(BaseModel):
-    tasks_analyzed: int = 0
-    avg_variance_minutes: Optional[float] = None
-    avg_underestimate_minutes: Optional[float] = None
-    avg_overestimate_minutes: Optional[float] = None
-    planned_minutes: Optional[int] = None
-    actual_minutes: Optional[int] = None
-    planning_vs_execution_gap_minutes: Optional[int] = None
-
 class HabitConsistencyStats(BaseModel):
-    total_habits: int = 0
-    active_habits: int = 0
-    average_current_streak: float = 0.0
-    overall_30_day_completion_rate: float = 0.0
+    total_habits: int
+    active_habits: int
+    average_current_streak: float
+    overall_30_day_completion_rate: float
 
 class GoalProgressSummary(BaseModel):
-    total_goals: int = 0
-    active_goals: int = 0
-    completed_goals: int = 0
-    average_goal_progress_percentage: float = 0.0
-
-class PlanningBehaviorStats(BaseModel):
-    rescheduled_tasks_count: int = 0
-    missed_tasks_count: int = 0
-    skipped_tasks_count: int = 0
-    repeat_rescheduled_count: int = 0
-    avg_reschedules_per_task: float = 0.0
+    total_goals: int
+    active_goals: int
+    completed_goals: int
+    average_goal_progress_percentage: float
 
 class AnalyticsSummaryResponse(BaseModel):
     reference_date: date
     completion_rates: CompletionRateStats
     priority_distribution: PriorityDistribution
     workload_vs_capacity: WorkloadVsCapacityStats
-    planning_accuracy: Optional[PlanningAccuracyStats] = None
-    planning_behavior: Optional[PlanningBehaviorStats] = None
-    habit_consistency: Optional[HabitConsistencyStats] = None
-    goal_progress: Optional[GoalProgressSummary] = None
+    habit_consistency: HabitConsistencyStats
+    goal_progress: GoalProgressSummary
     insights: List[ProductivityInsight]

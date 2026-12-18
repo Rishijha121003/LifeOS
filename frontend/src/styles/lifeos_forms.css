@@ -1,0 +1,999 @@
+/* ============================================================================
+   LIFEOS GLOBAL FORM DESIGN SYSTEM
+   Single pastel split-pane standard for every dialog, form, and settings panel
+   ============================================================================ */
+
+.lfm-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 160;
+  background: rgba(34, 26, 52, 0.36);
+  backdrop-filter: blur(6px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  animation: lfmFadeIn 0.16s ease-out;
+}
+
+@keyframes lfmFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes lfmPopIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.lfm-dialog {
+  width: 100%;
+  max-width: 610px;
+  border-radius: 26px;
+  background: #FFFFFF;
+  border: 1.5px solid rgba(255, 255, 255, 0.94);
+  box-shadow:
+    0 28px 70px rgba(84, 59, 140, 0.2),
+    0 6px 20px rgba(31, 27, 46, 0.08);
+  display: flex;
+  overflow: hidden;
+  max-height: calc(100vh - 40px);
+  animation: lfmPopIn 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.lfm-dialog.is-compact {
+  max-width: 540px;
+}
+
+.lfm-dialog.is-wide {
+  max-width: 690px;
+}
+
+/* Left Pastel Decorative Illustration Panel */
+.lfm-side-panel {
+  width: 172px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 20px 14px;
+  position: relative;
+  overflow: hidden;
+  border-right: 1px solid rgba(164, 140, 178, 0.12);
+}
+
+.lfm-side-panel.tone-lavender {
+  background: radial-gradient(circle at 38% 35%, #F7F7F8 0%, #F4F4F6 56%, #FFF1EB 100%);
+}
+
+.lfm-side-panel.tone-mint {
+  background: radial-gradient(circle at 42% 38%, #F4FBF2 0%, #E7F5E5 58%, #FAF5F0 100%);
+}
+
+.lfm-side-panel.tone-blush {
+  background: radial-gradient(circle at 40% 35%, #FFF2F5 0%, #FCE7EC 55%, #F4E9FA 100%);
+}
+
+.lfm-side-panel.tone-warm {
+  background: radial-gradient(circle at 40% 36%, #FFF8EA 0%, #FBEED9 55%, #F8EDF6 100%);
+}
+
+.lfm-side-art-wrap {
+  width: 128px;
+  height: 152px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  z-index: 2;
+}
+
+/* Right Cream-Blush Form Surface */
+.lfm-main-panel {
+  flex: 1;
+  min-width: 0;
+  background: #FFFFFF;
+  padding: 22px 26px 22px;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  max-height: calc(100vh - 40px);
+}
+
+/* Modal Header */
+.lfm-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.lfm-header-left {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+}
+
+.lfm-badge-icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #FFFFFF;
+  flex-shrink: 0;
+  box-shadow: 0 3px 10px rgba(31, 27, 46, 0.12);
+}
+
+.lfm-badge-icon.badge-emerald {
+  background: linear-gradient(135deg, #43CFA9 0%, #27AC89 100%);
+}
+
+.lfm-badge-icon.badge-lavender {
+  background: linear-gradient(135deg, #AC8EFA 0%, #8663F2 100%);
+}
+
+.lfm-badge-icon.badge-amber {
+  background: linear-gradient(135deg, #FBD16A 0%, #EEA73E 100%);
+}
+
+.lfm-badge-icon.badge-rose {
+  background: linear-gradient(135deg, #FD8395 0%, #E14964 100%);
+}
+
+.lfm-header-titles {
+  min-width: 0;
+}
+
+.lfm-title {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: #141416;
+  line-height: 1.2;
+}
+
+.lfm-subtitle {
+  margin: 2px 0 0;
+  font-size: 12.5px;
+  font-weight: 450;
+  color: #7D748E;
+  line-height: 1.35;
+}
+
+.lfm-close-btn {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: none;
+  background: transparent;
+  color: #736986;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 0.14s ease, color 0.14s ease;
+}
+
+.lfm-close-btn:hover {
+  background: rgba(156, 128, 247, 0.14);
+  color: #141416;
+}
+
+/* Body & Form Layout */
+.lfm-body {
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+}
+
+.lfm-form {
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+}
+
+.lfm-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.lfm-row,
+.lfm-row-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 11px;
+}
+
+.lfm-row-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.lfm-row-task-meta {
+  display: grid;
+  grid-template-columns: 1.06fr 1.24fr 0.88fr;
+  gap: 10px;
+}
+
+.lfm-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #2B243B;
+  line-height: 1.3;
+}
+
+.lfm-req {
+  color: #E25B6B;
+  font-weight: 700;
+}
+
+.lfm-opt {
+  font-weight: 500;
+  color: #8A819A;
+  font-size: 11.5px;
+}
+
+/* Warm Blush Standardized Form Controls */
+.lfm-input,
+.lfm-textarea,
+.lfm-select {
+  width: 100%;
+  box-sizing: border-box;
+  background: #F5ECE7;
+  border: 1px solid rgba(182, 160, 182, 0.34);
+  border-radius: 12px;
+  padding: 9.5px 13px;
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: #241D32;
+  outline: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+}
+
+.lfm-input::placeholder,
+.lfm-textarea::placeholder {
+  color: #9A90AA;
+  font-weight: 400;
+}
+
+.lfm-input:focus,
+.lfm-textarea:focus,
+.lfm-select:focus {
+  border-color: #9C80F7;
+  background: #FFFDFB;
+  box-shadow: 0 0 0 3px rgba(156, 128, 247, 0.18);
+}
+
+.lfm-input:disabled,
+.lfm-textarea:disabled,
+.lfm-select:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.lfm-input[type="date"],
+.lfm-input[type="time"] {
+  color-scheme: light;
+}
+
+.lfm-input-with-icon .lfm-input[type="date"],
+.lfm-input-with-icon .lfm-input[type="time"] {
+  position: relative;
+  padding-right: 10px;
+}
+
+.lfm-input-with-icon .lfm-input[type="date"]::-webkit-calendar-picker-indicator,
+.lfm-input-with-icon .lfm-input[type="time"]::-webkit-calendar-picker-indicator {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.lfm-textarea {
+  resize: vertical;
+  min-height: 70px;
+  line-height: 1.45;
+}
+
+.lfm-textarea.is-note-pad {
+  background: #FFFAF7;
+  border-color: rgba(182, 160, 182, 0.38);
+  min-height: 104px;
+}
+
+.lfm-select {
+  appearance: none;
+  -webkit-appearance: none;
+  padding-right: 32px;
+  cursor: pointer;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='15' height='15' viewBox='0 0 24 24' fill='none' stroke='%235F5674' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 11px center;
+  background-size: 14px;
+}
+
+/* Prefix Icon Input/Select Wrapper */
+.lfm-input-with-icon {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+}
+
+.lfm-prefix-icon {
+  position: absolute;
+  left: 11px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  color: #7C6E99;
+  z-index: 2;
+}
+
+.lfm-input-with-icon .lfm-input,
+.lfm-input-with-icon .lfm-select {
+  padding-left: 33px;
+}
+
+.lfm-input-with-icon .lfm-select {
+  padding-right: 26px;
+}
+
+.lfm-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+/* Color Swatches for Sticky Notes & Accents */
+.lfm-color-swatches {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.lfm-swatch {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.92);
+  box-shadow: 0 2px 6px rgba(31, 27, 46, 0.14);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #362C4A;
+  transition: transform 0.13s ease, box-shadow 0.13s ease;
+}
+
+.lfm-swatch:hover {
+  transform: scale(1.1);
+}
+
+.lfm-swatch.active {
+  outline: 2px solid #8E6EF6;
+  outline-offset: 2px;
+}
+
+/* Custom Checkbox Row */
+.lfm-checkbox-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.lfm-checkbox-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #463D5B;
+  cursor: pointer;
+}
+
+.lfm-checkbox {
+  width: 16px;
+  height: 16px;
+  accent-color: #8E6EF6;
+  border-radius: 5px;
+  cursor: pointer;
+}
+
+/* Info Cards, Meta Grid & Choice Pills inside Forms */
+.lfm-meta-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 10px;
+}
+
+.lfm-meta-card {
+  background: #F5ECE7;
+  border: 1px solid rgba(182, 160, 182, 0.25);
+  border-radius: 13px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.lfm-meta-label {
+  font-size: 11px;
+  font-weight: 650;
+  color: #7D748E;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.lfm-meta-value {
+  font-size: 13px;
+  font-weight: 700;
+  color: #241D32;
+}
+
+.lfm-item-card {
+  background: #F7F0EC;
+  border: 1px solid rgba(182, 160, 182, 0.26);
+  border-radius: 14px;
+  padding: 11px 13px;
+}
+
+.lfm-pill-choice {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 650;
+  background: #F5ECE7;
+  border: 1px solid rgba(182, 160, 182, 0.34);
+  color: #4D4361;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+
+.lfm-pill-choice:hover {
+  background: #EFE4FA;
+  border-color: rgba(142, 110, 246, 0.4);
+  color: #241D32;
+}
+
+.lfm-pill-choice.active {
+  background: #141416;
+  border-color: transparent;
+  color: #FFFFFF;
+  box-shadow: 0 3px 10px rgba(142, 110, 246, 0.28);
+}
+
+.lfm-pill-choice.is-danger.active {
+  background: linear-gradient(135deg, #FB7185 0%, #E11D48 100%);
+  box-shadow: 0 3px 10px rgba(225, 29, 72, 0.25);
+}
+
+.lfm-error-banner {
+  background: #FDECEF;
+  border: 1px solid rgba(225, 73, 100, 0.28);
+  color: #A8223C;
+  font-size: 12.5px;
+  font-weight: 600;
+  padding: 9px 12px;
+  border-radius: 11px;
+}
+
+/* Modal Footer & Signature Purple Primary CTA */
+.lfm-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 8px;
+  padding-top: 6px;
+}
+
+.lfm-footer.has-left {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+
+.lfm-footer-left,
+.lfm-footer-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.lfm-btn-cancel {
+  padding: 9px 18px;
+  border-radius: 12px;
+  border: 1px solid rgba(182, 160, 182, 0.28);
+  background: #F3ECE8;
+  color: #3D344F;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: background-color 0.14s ease, color 0.14s ease;
+}
+
+.lfm-btn-cancel:hover:not(:disabled) {
+  background: #EAE0DA;
+  color: #141416;
+}
+
+.lfm-btn-primary {
+  padding: 9px 20px;
+  border-radius: 12px;
+  border: none;
+  background: #141416;
+  color: #FFFFFF;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  box-shadow: 0 6px 16px rgba(20, 20, 22, 0.16);
+  transition: transform 0.14s ease, box-shadow 0.14s ease, opacity 0.14s ease;
+}
+
+.lfm-btn-primary:hover:not(:disabled) {
+  transform: translateY(-1px);
+  background: #27272A;
+  box-shadow: 0 8px 20px rgba(20, 20, 22, 0.22);
+}
+
+.lfm-btn-primary:disabled,
+.lfm-btn-cancel:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.lfm-btn-danger {
+  padding: 9px 18px;
+  border-radius: 12px;
+  border: none;
+  background: linear-gradient(135deg, #FB7185 0%, #E11D48 100%);
+  color: #FFFFFF;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  box-shadow: 0 5px 15px rgba(225, 29, 72, 0.28);
+}
+
+.lfm-btn-soft-danger {
+  padding: 8px 13px;
+  border-radius: 11px;
+  border: 1px solid rgba(225, 73, 100, 0.22);
+  background: #FDECEF;
+  color: #B4233E;
+  font-size: 12.5px;
+  font-weight: 650;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.lfm-btn-soft-danger:hover {
+  background: #FADAE1;
+}
+
+/* ============================================================================
+   SETTINGS TWO-PANE CARD (Reference Bottom-Left Card)
+   ============================================================================ */
+.lfm-settings-card {
+  width: 100%;
+  max-width: 820px;
+  border-radius: 26px;
+  background: #FFFFFF;
+  border: 1.5px solid rgba(255, 255, 255, 0.94);
+  box-shadow:
+    0 20px 54px rgba(84, 59, 140, 0.12),
+    0 4px 16px rgba(31, 27, 46, 0.05);
+  display: flex;
+  overflow: hidden;
+  min-height: 430px;
+}
+
+.lfm-settings-nav-pane {
+  width: 215px;
+  flex-shrink: 0;
+  background: linear-gradient(180deg, #F1E6FC 0%, #F7EDF8 100%);
+  border-right: 1px solid rgba(164, 140, 178, 0.16);
+  padding: 24px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.lfm-settings-hero-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px 0 4px;
+}
+
+.lfm-settings-nav-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.lfm-settings-nav-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 9px 13px;
+  border-radius: 12px;
+  border: none;
+  background: transparent;
+  color: #554C6B;
+  font-size: 13.5px;
+  font-weight: 550;
+  cursor: pointer;
+  text-align: left;
+  transition: background-color 0.14s ease, color 0.14s ease;
+}
+
+.lfm-settings-nav-item:hover {
+  background: rgba(255, 255, 255, 0.56);
+  color: #141416;
+}
+
+.lfm-settings-nav-item.active {
+  background: #141416;
+  color: #FFFFFF;
+  font-weight: 600;
+  box-shadow: 0 4px 12px rgba(20, 20, 22, 0.14);
+}
+
+.lfm-settings-main-pane {
+  flex: 1;
+  min-width: 0;
+  padding: 26px 30px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 18px;
+}
+
+.lfm-theme-cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.lfm-theme-card {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 10px 10px;
+  border-radius: 12px;
+  background: #F5ECE7;
+  border: 1.5px solid rgba(182, 160, 182, 0.34);
+  font-size: 12.5px;
+  font-weight: 650;
+  color: #4D4361;
+  cursor: pointer;
+}
+
+.lfm-theme-card.active {
+  background: #FFF9EF;
+  border-color: #9C80F7;
+  color: #141416;
+  box-shadow: 0 3px 10px rgba(156, 128, 247, 0.18);
+}
+
+/* Unify Inline Forms across Reminders, Milestones, and Note Conversion */
+.inline-reminder-input,
+.milestone-add-input,
+.sticky-convert-input {
+  background: #F5ECE7 !important;
+  border: 1px solid rgba(182, 160, 182, 0.36) !important;
+  border-radius: 11px !important;
+  color: #241D32 !important;
+}
+
+.inline-reminder-input:focus,
+.milestone-add-input:focus,
+.sticky-convert-input:focus {
+  border-color: #9C80F7 !important;
+  box-shadow: 0 0 0 3px rgba(156, 128, 247, 0.16) !important;
+  background: #FFFDFB !important;
+}
+
+.pinboard-custom-date-row .btn-primary,
+.inline-reminder-form .btn-primary,
+.milestone-add-form .btn-secondary {
+  border-radius: 11px;
+  background: #141416;
+  color: #FFFFFF;
+  border: none;
+}
+
+/* Responsive Stacking (< 640px) */
+@media (max-width: 640px) {
+  .lfm-backdrop {
+    padding: 10px;
+  }
+
+  .lfm-dialog,
+  .lfm-settings-card {
+    flex-direction: column;
+    border-radius: 22px;
+    max-height: calc(100vh - 20px);
+  }
+
+  .lfm-side-panel {
+    width: 100%;
+    height: 76px;
+    padding: 8px 16px;
+    border-right: none;
+    border-bottom: 1px solid rgba(164, 140, 178, 0.14);
+  }
+
+  .lfm-side-art-wrap {
+    transform: scale(0.56);
+    transform-origin: center;
+  }
+
+  .lfm-main-panel,
+  .lfm-settings-main-pane {
+    padding: 18px 18px 18px;
+  }
+
+  .lfm-row,
+  .lfm-row-2,
+  .lfm-row-3,
+  .lfm-row-task-meta,
+  .lfm-theme-cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .lfm-settings-nav-pane {
+    width: 100%;
+    border-right: none;
+    border-bottom: 1px solid rgba(164, 140, 178, 0.16);
+    padding: 14px;
+  }
+
+  .lfm-settings-nav-list {
+    flex-direction: row;
+    overflow-x: auto;
+  }
+
+  .lfm-settings-nav-item {
+    width: auto;
+    white-space: nowrap;
+  }
+}
+
+/* ============================================================================
+   NOTEBOOK SPIRAL BINDING VARIANT (surfaceVariant="notebook")
+   Stationary left metallic spiral binding + punched holes + warm stationery paper
+   ============================================================================ */
+
+.lfm-dialog.is-notebook {
+  position: relative;
+  overflow: visible;
+  max-width: 644px;
+  border-radius: 14px 24px 24px 14px;
+  background: transparent;
+  border: none;
+  box-shadow:
+    0 28px 68px rgba(72, 51, 122, 0.22),
+    0 8px 22px rgba(31, 27, 46, 0.09),
+    4px 4px 0 -1px #F5EDE2,
+    5px 5px 0 0 rgba(164, 140, 178, 0.24),
+    8px 8px 0 -2px #EFE5D8,
+    9px 9px 0 -1px rgba(164, 140, 178, 0.16);
+}
+
+.lfm-dialog.is-notebook.is-compact {
+  max-width: 572px;
+}
+
+.lfm-dialog.is-notebook.is-wide {
+  max-width: 724px;
+}
+
+.lfm-dialog-surface {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  max-height: inherit;
+  border-radius: inherit;
+  overflow: hidden;
+  background: #FCF7EE;
+  border: 1.5px solid rgba(255, 255, 255, 0.96);
+  position: relative;
+}
+
+/* Stationary Spiral Binding + Punched Holes Overlay */
+.lfm-notebook-spine {
+  position: absolute;
+  top: 18px;
+  bottom: 18px;
+  left: -14px;
+  width: 42px;
+  z-index: 6;
+  pointer-events: none;
+  background-repeat: repeat-y;
+  background-position: 0 2px;
+  background-size: 42px 32px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='42' height='32' viewBox='0 0 42 32'%3E%3Cdefs%3E%3ClinearGradient id='gRing' x1='0%25' y1='0%25' x2='100%25' y2='100%25'%3E%3Cstop offset='0%25' stop-color='%239A8DBF'/%3E%3Cstop offset='34%25' stop-color='%23FFFFFF'/%3E%3Cstop offset='66%25' stop-color='%23CEC3E4'/%3E%3Cstop offset='100%25' stop-color='%23796B99'/%3E%3C/linearGradient%3E%3C/defs%3E%3Ccircle cx='27' cy='16' r='4.8' fill='%23BEB1D2' fill-opacity='0.68'/%3E%3Cpath d='M23.1 14.1 A4.5 4.5 0 0 1 30.9 14.1' fill='none' stroke='%236B5B8D' stroke-opacity='0.5' stroke-width='1.2'/%3E%3Cpath d='M23.2 18.2 A4.5 4.5 0 0 0 30.8 18.2' fill='none' stroke='%23FFFFFF' stroke-opacity='0.88' stroke-width='1.1'/%3E%3Cpath d='M3 16.2 C 11 12.2, 20 12.2, 26.8 15.2' fill='none' stroke='%23433460' stroke-opacity='0.18' stroke-width='3' stroke-linecap='round'/%3E%3Cpath d='M3 20.4 C 11 16.4, 20 16.4, 26.8 18.8' fill='none' stroke='%23433460' stroke-opacity='0.15' stroke-width='2.8' stroke-linecap='round'/%3E%3Cpath d='M2.5 14.5 C 11 9.6, 20.5 9.8, 26.8 14.2' fill='none' stroke='%23736594' stroke-width='3.2' stroke-linecap='round'/%3E%3Cpath d='M2.5 14.3 C 11 9.4, 20.5 9.6, 26.8 14.0' fill='none' stroke='url(%23gRing)' stroke-width='2.0' stroke-linecap='round'/%3E%3Cpath d='M5 12.4 C 11.5 9.4, 18.5 9.6, 24.2 12.6' fill='none' stroke='%23FFFFFF' stroke-opacity='0.78' stroke-width='0.75' stroke-linecap='round'/%3E%3Cpath d='M2.5 18.6 C 11 13.7, 20.5 13.9, 26.8 17.8' fill='none' stroke='%23736594' stroke-width='3.2' stroke-linecap='round'/%3E%3Cpath d='M2.5 18.4 C 11 13.5, 20.5 13.7, 26.8 17.6' fill='none' stroke='url(%23gRing)' stroke-width='2.0' stroke-linecap='round'/%3E%3Cpath d='M5 16.5 C 11.5 13.5, 18.5 13.7, 24.2 16.3' fill='none' stroke='%23FFFFFF' stroke-opacity='0.76' stroke-width='0.75' stroke-linecap='round'/%3E%3C/svg%3E");
+  filter: drop-shadow(0 2px 3px rgba(56, 40, 96, 0.2));
+}
+
+/* Preserve illustration panel while giving comfortable margin clear of spiral holes */
+.lfm-dialog.is-notebook .lfm-side-panel {
+  width: 192px;
+  padding: 22px 16px 22px 38px;
+  border-right: 1px dashed rgba(145, 122, 180, 0.26);
+  box-shadow:
+    inset 16px 0 16px -14px rgba(102, 79, 150, 0.16),
+    inset -10px 0 14px -12px rgba(84, 62, 128, 0.14);
+}
+
+/* Warm Stationery Cream Paper Form Surface */
+.lfm-dialog.is-notebook .lfm-main-panel {
+  background:
+    radial-gradient(110% 80% at 88% 0%, rgba(255, 255, 255, 0.72) 0%, rgba(255, 255, 255, 0) 62%),
+    linear-gradient(90deg, rgba(114, 96, 152, 0.06) 0%, rgba(252, 247, 238, 0) 14px),
+    #FCF7EE;
+  padding: 24px 28px 24px 26px;
+}
+
+.lfm-dialog.is-notebook .lfm-header {
+  padding-bottom: 12px;
+  border-bottom: 1px dashed rgba(154, 134, 184, 0.24);
+  margin-bottom: 15px;
+}
+
+.lfm-dialog.is-notebook .lfm-input,
+.lfm-dialog.is-notebook .lfm-textarea,
+.lfm-dialog.is-notebook .lfm-select {
+  background: #F6EFE6;
+  border-color: rgba(168, 146, 178, 0.34);
+}
+
+.lfm-dialog.is-notebook .lfm-input:focus,
+.lfm-dialog.is-notebook .lfm-textarea:focus,
+.lfm-dialog.is-notebook .lfm-select:focus {
+  background: #FFFEFC;
+  border-color: #9474F5;
+  box-shadow: 0 0 0 3px rgba(148, 116, 245, 0.18);
+}
+
+.lfm-dialog.is-notebook .lfm-footer {
+  border-top: 1px dashed rgba(154, 134, 184, 0.22);
+  padding-top: 12px;
+  margin-top: 10px;
+}
+
+/* Tablet Adjustments (<= 900px) */
+@media (max-width: 900px) {
+  .lfm-dialog.is-notebook {
+    margin-left: 10px;
+    max-width: calc(100% - 10px);
+  }
+
+  .lfm-dialog.is-notebook.is-wide {
+    max-width: calc(100% - 10px);
+  }
+
+  .lfm-notebook-spine {
+    left: -11px;
+    width: 34px;
+    background-size: 34px 28px;
+  }
+
+  .lfm-dialog.is-notebook .lfm-side-panel {
+    width: 156px;
+    padding: 18px 12px 18px 30px;
+  }
+
+  .lfm-dialog.is-notebook .lfm-main-panel {
+    padding: 20px 22px;
+  }
+}
+
+/* Mobile Adjustments (<= 640px): Keep binding visible on left edge, full readable width, zero overlap/overflow */
+@media (max-width: 640px) {
+  .lfm-dialog.is-notebook {
+    margin-left: 10px;
+    width: calc(100% - 10px);
+    max-width: calc(100% - 10px);
+    border-radius: 12px 20px 20px 12px;
+  }
+
+  .lfm-dialog.is-notebook .lfm-dialog-surface {
+    flex-direction: column;
+  }
+
+  .lfm-notebook-spine {
+    top: 14px;
+    bottom: 14px;
+    left: -10px;
+    width: 28px;
+    background-size: 28px 25px;
+  }
+
+  .lfm-dialog.is-notebook .lfm-side-panel {
+    width: 100%;
+    height: 68px;
+    padding: 8px 16px 8px 28px;
+    border-right: none;
+    border-bottom: 1px dashed rgba(145, 122, 180, 0.24);
+  }
+
+  .lfm-dialog.is-notebook .lfm-main-panel {
+    padding: 16px 16px 18px 28px;
+  }
+
+  .jrn-tpl-inline-grid {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+}
+
+/* Respect Reduced Motion Preferences */
+@media (prefers-reduced-motion: reduce) {
+  .lfm-backdrop,
+  .lfm-dialog {
+    animation: none;
+  }
+
+  .lfm-close-btn,
+  .lfm-input,
+  .lfm-textarea,
+  .lfm-select,
+  .lfm-swatch,
+  .lfm-pill-choice,
+  .lfm-btn-cancel,
+  .lfm-btn-primary,
+  .lfm-settings-nav-item {
+    transition: none;
+  }
+
+  .lfm-btn-primary:hover:not(:disabled),
+  .lfm-swatch:hover {
+    transform: none;
+  }
+}

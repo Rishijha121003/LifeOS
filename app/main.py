@@ -1,70 +1,92 @@
+import os
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from app.api.v1.endpoints import tasks, planning, habits, goals, reviews, analytics, resources
+from app.api.v1.endpoints import (
+    analytics,
+    capture,
+    day_tools,
+    goals,
+    habits,
+    health,
+    home_money,
+    journeys,
+    notes,
+    notes_extended,
+    planning,
+    reviews,
+    tasks,
+    trackers,
+)
+from app.api.v1.endpoints.auth import build_auth_router
 from app.db.base import Base
-from app.db.session import engine
+from app.db.session import engine, get_app_env, should_auto_create_tables
 
-# Ensure DB tables are created on startup
-Base.metadata.create_all(bind=engine)
-
-def _ensure_sqlite_schema():
-    if "sqlite" in str(engine.url):
-        from sqlalchemy import text
-        try:
-            with engine.begin() as conn:
-                task_cols = [c[1] for c in conn.execute(text("PRAGMA table_info(tasks)")).fetchall()]
-                if task_cols:
-                    if "status" not in task_cols:
-                        conn.execute(text("ALTER TABLE tasks ADD COLUMN status VARCHAR(20) DEFAULT 'NOT_STARTED' NOT NULL"))
-                    if "actual_duration_minutes" not in task_cols:
-                        conn.execute(text("ALTER TABLE tasks ADD COLUMN actual_duration_minutes INTEGER DEFAULT 0 NOT NULL"))
-                    if "milestone_id" not in task_cols:
-                        conn.execute(text("ALTER TABLE tasks ADD COLUMN milestone_id INTEGER REFERENCES goal_milestones(id) ON DELETE SET NULL"))
-                
-                gm_cols = [c[1] for c in conn.execute(text("PRAGMA table_info(goal_milestones)")).fetchall()]
-                if gm_cols and "status" not in gm_cols:
-                    conn.execute(text("ALTER TABLE goal_milestones ADD COLUMN status VARCHAR(20) DEFAULT 'NOT_STARTED' NOT NULL"))
-        except Exception as e:
-            print("Notice: SQLite schema check:", e)
-
-from app.db.seed import seed_data_if_empty
-
-_ensure_sqlite_schema()
-seed_data_if_empty()
+_DEV_CORS_ORIGINS = [
+    "http://localhost:3000",
+    "http://127.0.0.1:3000",
+    "http://localhost:5173",
+    "http://127.0.0.1:5173",
+]
 
 
+def get_cors_origins() -> list[str]:
+    """Return explicit CORS origins; never combine wildcard '*' with credentials."""
+    raw = os.getenv("CORS_ALLOW_ORIGINS", "").strip()
+    if raw:
+        origins = [origin.strip().rstrip("/") for origin in raw.split(",") if origin.strip()]
+        return [origin for origin in origins if origin != "*"]
+    if get_app_env() != "production":
+        return list(_DEV_CORS_ORIGINS)
+    return []
 
-app = FastAPI(
-    title="LifeOS API",
-    description="Personal Operating System — V0.3 Task Management, Planning & Intelligence REST API",
-    version="0.3.0",
-    docs_url="/docs",
-    redoc_url="/redoc"
-)
 
-# Enable CORS for local development and future React frontend
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
+def create_app() -> FastAPI:
+    """Construct and configure the FastAPI application instance."""
+    if should_auto_create_tables():
+        Base.metadata.create_all(bind=engine)
 
-# Include task management, planning & intelligence endpoints
-app.include_router(tasks.router, prefix="/api/v1/tasks", tags=["tasks"])
-app.include_router(planning.router, prefix="/api/v1/planning", tags=["planning"])
-app.include_router(habits.router, prefix="/api/v1/habits", tags=["habits"])
-app.include_router(goals.router, prefix="/api/v1/goals", tags=["goals"])
-app.include_router(reviews.router, prefix="/api/v1/reviews", tags=["reviews"])
-app.include_router(analytics.router, prefix="/api/v1/analytics", tags=["analytics"])
-app.include_router(resources.router, prefix="/api/v1/resources", tags=["resources"])
+    application = FastAPI(
+        title="LifeOS API",
+        description="Personal Operating System — V0.3 Task Management, Planning & Intelligence REST API",
+        version="0.3.0",
+        docs_url="/docs",
+        redoc_url="/redoc",
+    )
 
-@app.get("/")
-def root():
-    return {
-        "project": "LifeOS API",
-        "version": "0.1.0",
-        "status": "online",
-        "docs": "/docs"
-    }
+    application.add_middleware(
+        CORSMiddleware,
+        allow_origins=get_cors_origins(),
+        allow_credentials=True,
+        allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+        allow_headers=["Authorization", "Content-Type"],
+    )
+
+    application.include_router(build_auth_router(), prefix="/api/v1/auth", tags=["auth"])
+    application.include_router(journeys.router, prefix="/api/v1/journeys", tags=["journeys"])
+    application.include_router(tasks.router, prefix="/api/v1/tasks", tags=["tasks"])
+    application.include_router(planning.router, prefix="/api/v1/planning", tags=["planning"])
+    application.include_router(habits.router, prefix="/api/v1/habits", tags=["habits"])
+    application.include_router(goals.router, prefix="/api/v1/goals", tags=["goals"])
+    application.include_router(reviews.router, prefix="/api/v1/reviews", tags=["reviews"])
+    application.include_router(analytics.router, prefix="/api/v1/analytics", tags=["analytics"])
+    application.include_router(notes.router, prefix="/api/v1/notes", tags=["notes"])
+    application.include_router(trackers.router, prefix="/api/v1/trackers", tags=["trackers"])
+    application.include_router(day_tools.router, prefix="/api/v1/day", tags=["day"])
+    application.include_router(health.router, prefix="/api/v1/health", tags=["health"])
+    application.include_router(home_money.router, prefix="/api/v1/money", tags=["money"])
+    application.include_router(notes_extended.router, prefix="/api/v1/notebook", tags=["notebook"])
+    application.include_router(capture.router, prefix="/api/v1/capture", tags=["capture"])
+
+    @application.get("/")
+    def root():
+        return {
+            "project": "LifeOS API",
+            "version": "0.1.0",
+            "status": "online",
+            "docs": "/docs",
+        }
+
+    return application
+
+
+app = create_app()

@@ -26,6 +26,7 @@ export interface Habit {
   current_streak: number;
   best_streak: number;
   total_completions: number;
+  completed_dates?: string[];
   created_at: string;
   updated_at: string;
 }

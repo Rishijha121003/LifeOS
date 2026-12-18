@@ -1,11 +1,13 @@
 import React from 'react';
 import type { Task } from '../../types/task';
+import type { GoalDetail } from '../../types/goal';
 import { TaskCard } from './TaskCard';
 import { CheckCircle2 } from 'lucide-react';
 
 interface TaskListProps {
   tasks: Task[];
   title?: string;
+  goalsById?: Record<number, GoalDetail>;
   onToggleComplete: (task: Task) => void;
   onEdit?: (task: Task) => void;
   onDelete: (taskId: number) => void;
@@ -15,10 +17,11 @@ interface TaskListProps {
 export const TaskList: React.FC<TaskListProps> = ({
   tasks,
   title,
+  goalsById,
   onToggleComplete,
   onEdit,
   onDelete,
-  emptyMessage = 'No tasks found. Click "+ Add Task" to create one!',
+  emptyMessage = 'No tasks found. Click "+ Add task" to create one.',
 }) => {
   return (
     <div className="task-list-section">
@@ -26,7 +29,7 @@ export const TaskList: React.FC<TaskListProps> = ({
 
       {tasks.length === 0 ? (
         <div className="empty-task-state">
-          <CheckCircle2 size={32} className="empty-icon" />
+          <CheckCircle2 size={28} className="empty-icon" />
           <p className="empty-message">{emptyMessage}</p>
         </div>
       ) : (
@@ -35,6 +38,7 @@ export const TaskList: React.FC<TaskListProps> = ({
             <TaskCard
               key={task.id}
               task={task}
+              goalsById={goalsById}
               onToggleComplete={onToggleComplete}
               onEdit={onEdit}
               onDelete={onDelete}

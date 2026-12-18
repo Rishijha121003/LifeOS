@@ -1,42 +1,86 @@
 import React from 'react';
 import type { ActiveTab } from '../../types/task';
-import { LayoutDashboard, CalendarCheck, CalendarDays, Flame, Target } from 'lucide-react';
 
 interface MobileNavProps {
   activeTab: ActiveTab;
   onSelectTab: (tab: ActiveTab) => void;
-  todayCount?: number;
+  onOpenCapture?: () => void;
 }
 
 export const MobileNav: React.FC<MobileNavProps> = ({
   activeTab,
   onSelectTab,
-  todayCount = 0,
+  onOpenCapture,
 }) => {
-  const items = [
-    { id: 'dashboard' as ActiveTab, label: 'Dashboard', icon: <LayoutDashboard size={20} /> },
-    { id: 'today' as ActiveTab, label: 'Today', icon: <CalendarCheck size={20} />, badge: todayCount },
-    { id: 'habits' as ActiveTab, label: 'Habits', icon: <Flame size={20} /> },
-    { id: 'goals' as ActiveTab, label: 'Goals', icon: <Target size={20} /> },
-    { id: 'upcoming' as ActiveTab, label: 'Upcoming', icon: <CalendarDays size={20} /> },
+  const isToday = activeTab === 'today' || activeTab === 'dashboard';
+  const isDay = activeTab === 'day' || activeTab === 'planner';
+  const isHealth = activeTab === 'health' || activeTab === 'habits';
+  const isAI = activeTab === 'ai';
+  const isNotes = activeTab === 'notes';
+  const isReports =
+    activeTab === 'reports' ||
+    activeTab === 'growth' ||
+    activeTab === 'goals' ||
+    activeTab === 'trackers' ||
+    activeTab === 'progress' ||
+    activeTab === 'journeys';
+
+  const items: { id: ActiveTab; label: string; active: boolean; icon: string }[] = [
+    { id: 'today', label: 'Today', active: isToday, icon: 'today' },
+    { id: 'day', label: 'Day', active: isDay, icon: 'calendar_view_day' },
+    { id: 'health', label: 'Health', active: isHealth, icon: 'favorite' },
+    { id: 'ai', label: 'LifeOS AI', active: isAI, icon: 'auto_awesome' },
+    { id: 'notes', label: 'Notes', active: isNotes, icon: 'edit_note' },
+    { id: 'reports', label: 'Reports', active: isReports, icon: 'bar_chart' },
   ];
 
   return (
-    <nav className="mobile-bottom-nav" aria-label="Mobile Navigation">
-      {items.map((item) => (
+    <>
+      {onOpenCapture && (
         <button
-          key={item.id}
           type="button"
-          className={`mobile-nav-item ${activeTab === item.id ? 'active' : ''}`}
-          onClick={() => onSelectTab(item.id)}
+          aria-label="Quick Actions"
+          onClick={onOpenCapture}
+          className="lg:hidden fixed bottom-20 right-4 z-40 inline-flex items-center gap-1.5 bg-sidebar text-on-sidebar border border-accent font-medium text-xs px-4 py-2.5 rounded-full shadow-lg"
         >
-          <div className="mobile-nav-icon-wrapper">
-            {item.icon}
-            {item.badge ? <span className="mobile-nav-badge">{item.badge}</span> : null}
-          </div>
-          <span className="mobile-nav-label">{item.label}</span>
+          <span
+            className="material-symbols-outlined text-[16px] text-accent"
+            style={{ fontVariationSettings: "'FILL' 1" }}
+            aria-hidden="true"
+          >
+            bolt
+          </span>
+          <span>Quick Actions</span>
         </button>
-      ))}
-    </nav>
+      )}
+
+      <nav
+        aria-label="Workspace navigation"
+        className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-surface border-t border-outline px-2 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]"
+      >
+        <div className="grid grid-cols-6 items-center text-center">
+          {items.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              aria-current={item.active ? 'page' : undefined}
+              onClick={() => onSelectTab(item.id)}
+              className={`flex flex-col items-center gap-0.5 py-1 ${
+                item.active ? 'text-accent-text font-semibold' : 'text-on-surface-muted'
+              }`}
+            >
+              <span
+                className="material-symbols-outlined text-[20px]"
+                style={item.active ? { fontVariationSettings: "'FILL' 1" } : undefined}
+                aria-hidden="true"
+              >
+                {item.icon}
+              </span>
+              <span className="text-[11px] leading-4">{item.label}</span>
+            </button>
+          ))}
+        </div>
+      </nav>
+    </>
   );
 };

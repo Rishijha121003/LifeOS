@@ -5,11 +5,14 @@ from app.models.task import Task, PriorityEnum
 from app.models.habit import Habit, HabitLog
 from app.models.goal import Goal, GoalMilestone
 from app.models.daily_review import DailyReview
+from app.services.auth_service import ensure_local_dev_user
 
 
 def test_habit_and_log_creation_and_cascade(db_session):
+    owner = ensure_local_dev_user(db_session)
     # Create Habit
     habit = Habit(
+        owner_user_id=owner.id,
         title="Daily Reading",
         description="Read 20 pages of tech books",
         frequency_type="daily",
@@ -49,8 +52,10 @@ def test_habit_and_log_creation_and_cascade(db_session):
 
 
 def test_goal_milestone_and_task_linking(db_session):
+    owner = ensure_local_dev_user(db_session)
     # Create Goal
     goal = Goal(
+        owner_user_id=owner.id,
         title="Master Distributed Systems",
         description="Deep dive into consensus algorithms and replication",
         category="Career",
@@ -75,6 +80,7 @@ def test_goal_milestone_and_task_linking(db_session):
 
     # Link Task to Goal
     task = Task(
+        owner_user_id=owner.id,
         title="Implement Raft Leader Election",
         priority=PriorityEnum.HIGH,
         due_date=date(2026, 9, 1),
@@ -92,7 +98,9 @@ def test_goal_milestone_and_task_linking(db_session):
 
 
 def test_daily_review_creation(db_session):
+    owner = ensure_local_dev_user(db_session)
     review = DailyReview(
+        owner_user_id=owner.id,
         review_date=date(2026, 8, 21),
         productivity_rating=5,
         notes="Productive day! Completed all high-priority tasks.",
@@ -110,8 +118,10 @@ def test_daily_review_creation(db_session):
 
 
 def test_existing_task_without_goal_backward_compatibility(db_session):
+    owner = ensure_local_dev_user(db_session)
     # Create standard V0.1/V0.2 task without goal_id
     task = Task(
+        owner_user_id=owner.id,
         title="Stand-alone V0.1 Task",
         priority=PriorityEnum.MEDIUM
     )

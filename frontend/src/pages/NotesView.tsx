@@ -1,438 +1,590 @@
-import React, { useState, useEffect, useMemo } from 'react';
-import { Plus, Search, Trash2, BookOpen, X } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import type {
+  StickyNote,
+  StickyNoteCreatePayload,
+  StickyNoteUpdatePayload,
+  NoteColor,
+  NoteChecklistItem,
+  ConvertChecklistToTaskPayload,
+} from '../types/note';
+import { AddNoteModal } from '../components/forms';
+import {
+  createNotebookEntry,
+  createVisionItem,
+  deleteNotebookEntry,
+  deleteVisionItem,
+  fetchNotebookEntries,
+  fetchVisionBoard,
+  updateNotebookEntry,
+  type NotebookEntry,
+  type VisionBoardItem,
+} from '../api/hybrid';
 
-export interface Note {
-  id: number;
-  title: string;
-  category: string;
-  updated: string;
-  content: string;
+interface NotesViewProps {
+  notes: StickyNote[];
+  archivedNotes: StickyNote[];
+  onCreateNote: (input: NoteColor | StickyNoteCreatePayload) => Promise<void>;
+  onUpdateNote: (noteId: number, payload: StickyNoteUpdatePayload) => Promise<void>;
+  onDeleteNote: (noteId: number) => Promise<void>;
+  onDuplicateNote: (noteId: number) => Promise<void>;
+  onAddChecklistItem: (noteId: number, text: string) => Promise<void>;
+  onToggleChecklistItem: (item: NoteChecklistItem) => Promise<void>;
+  onDeleteChecklistItem: (itemId: number) => Promise<void>;
+  onConvertToTask: (itemId: number, payload: ConvertChecklistToTaskPayload) => Promise<void>;
+  onGoToPlanner: () => void;
 }
 
-const DEFAULT_NOTES: Note[] = [
-  {
-    id: 1,
-    title: 'FastAPI SQLAlchemy Best Practices',
-    category: 'Backend',
-    updated: 'Today, 10:15 AM',
-    content: 'Use mapped_column() and Mapped types for SQLAlchemy 2.0. Always wrap DB sessions in yield context managers.',
-  },
-  {
-    id: 2,
-    title: 'Binary Tree Traversal Patterns',
-    category: 'DSA',
-    updated: 'Yesterday',
-    content: 'In-order traversal on BST yields sorted keys. Use BFS with queue for level-order zigzag problems.',
-  },
-  {
-    id: 3,
-    title: 'DBMS Normalization Summary',
-    category: 'College',
-    updated: '2 days ago',
-    content: '1NF: Atomic values. 2NF: No partial functional dependency. 3NF: No transitive dependency on non-prime attributes.',
-  },
-];
+function getStitchCardStyle(color: NoteColor, index: number): {
+  card: string;
+  eyebrow: string;
+  title: string;
+  body: string;
+  meta: string;
+} {
+  if (color === 'pink' || color === 'yellow' || index === 0) {
+    return {
+      card: 'bg-accent-soft border border-accent/40',
+      eyebrow: 'text-accent-text',
+      title: 'text-on-accent-soft',
+      body: 'text-on-accent-soft/90',
+      meta: 'text-on-accent-soft/80',
+    };
+  }
+  if (color === 'blue') {
+    return {
+      card: 'bg-tertiary-soft border border-outline',
+      eyebrow: 'text-on-tertiary-soft',
+      title: 'text-on-tertiary-soft',
+      body: 'text-on-tertiary-soft/90',
+      meta: 'text-on-tertiary-soft/80',
+    };
+  }
+  return {
+    card: 'bg-surface border border-outline',
+    eyebrow: 'text-on-surface-muted',
+    title: 'text-on-surface',
+    body: 'text-on-surface-muted',
+    meta: 'text-on-surface-muted',
+  };
+}
 
-export const NotesView: React.FC = () => {
-  const [notes, setNotes] = useState<Note[]>(() => {
-    try {
-      const saved = localStorage.getItem('lifeos_notes_list');
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
-      }
-    } catch {}
-    return DEFAULT_NOTES;
-  });
+export const NotesView: React.FC<NotesViewProps> = ({
+  notes,
+  onCreateNote,
+  onUpdateNote,
+  onDeleteNote,
+  onToggleChecklistItem,
+}) => {
+  const [isAddNoteOpen, setIsAddNoteOpen] = useState(false);
+  const [editingNote, setEditingNote] = useState<StickyNote | null>(null);
+  const [mode, setMode] = useState<'pinboard' | 'notebook' | 'vision'>('pinboard');
 
-  const [activeNoteId, setActiveNoteId] = useState<number | null>(() => {
-    return notes.length > 0 ? notes[0].id : null;
-  });
+  // Notebook state
+  const [entries, setEntries] = useState<NotebookEntry[]>([]);
+  const [search, setSearch] = useState('');
+  const [entryTypeFilter, setEntryTypeFilter] = useState<string>('');
+  const [nbTitle, setNbTitle] = useState('');
+  const [nbContent, setNbContent] = useState('');
+  const [nbType, setNbType] = useState<'note' | 'idea' | 'journal'>('note');
+  const [nbFolder, setNbFolder] = useState('General');
 
-  const [searchQuery, setSearchQuery] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState('All');
-  const [isNewModalOpen, setIsNewModalOpen] = useState(false);
+  // Vision Board state
+  const [visionItems, setVisionItems] = useState<VisionBoardItem[]>([]);
+  const [vTitle, setVTitle] = useState('');
+  const [vCaption, setVCaption] = useState('');
+  const [vCategory, setVCategory] = useState('Career');
 
-  // New Note Form State
-  const [newTitle, setNewTitle] = useState('');
-  const [newCategory, setNewCategory] = useState('Backend');
-  const [newContent, setNewContent] = useState('');
-  const [formError, setFormError] = useState('');
-
-  // Persist notes whenever state changes
   useEffect(() => {
-    try {
-      localStorage.setItem('lifeos_notes_list', JSON.stringify(notes));
-    } catch {}
-  }, [notes]);
+    fetchNotebookEntries({
+      entry_type: entryTypeFilter || undefined,
+      search: search.trim() || undefined,
+    })
+      .then(setEntries)
+      .catch(() => {});
+  }, [mode, search, entryTypeFilter]);
 
-  // Keep active note valid
-  const activeNote = useMemo(() => {
-    return notes.find((n) => n.id === activeNoteId) || (notes.length > 0 ? notes[0] : null);
-  }, [notes, activeNoteId]);
+  useEffect(() => {
+    fetchVisionBoard().then(setVisionItems).catch(() => {});
+  }, []);
 
-  // Available categories derived from notes + defaults
-  const categories = useMemo(() => {
-    const cats = new Set(['All', 'Backend', 'DSA', 'College', 'General']);
-    notes.forEach((n) => {
-      if (n.category) cats.add(n.category);
-    });
-    return Array.from(cats);
-  }, [notes]);
-
-  // Filtered notes by search and category
-  const filteredNotes = useMemo(() => {
-    return notes.filter((n) => {
-      const matchesCategory = selectedCategory === 'All' || n.category.toLowerCase() === selectedCategory.toLowerCase();
-      const q = searchQuery.toLowerCase().trim();
-      const matchesSearch = !q || n.title.toLowerCase().includes(q) || n.content.toLowerCase().includes(q) || n.category.toLowerCase().includes(q);
-      return matchesCategory && matchesSearch;
-    });
-  }, [notes, selectedCategory, searchQuery]);
-
-  const handleCreateNote = (e: React.FormEvent) => {
+  const handleCreateEntry = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newTitle.trim()) {
-      setFormError('Note title is required.');
-      return;
-    }
-
-    const created: Note = {
-      id: Date.now(),
-      title: newTitle.trim(),
-      category: newCategory.trim() || 'General',
-      updated: 'Just now',
-      content: newContent.trim(),
-    };
-
-    const updatedList = [created, ...notes];
-    setNotes(updatedList);
-    setActiveNoteId(created.id);
-    setIsNewModalOpen(false);
-    setNewTitle('');
-    setNewCategory('Backend');
-    setNewContent('');
-    setFormError('');
+    if (!nbTitle.trim()) return;
+    const created = await createNotebookEntry({
+      title: nbTitle.trim(),
+      content: nbContent,
+      entry_type: nbType,
+      folder: nbFolder.trim() || 'General',
+    });
+    setEntries((prev) => [created, ...prev]);
+    setNbTitle('');
+    setNbContent('');
   };
 
-  const handleUpdateActiveNote = (updates: Partial<Note>) => {
-    if (!activeNote) return;
-    const nowStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-    const updated = {
-      ...activeNote,
-      ...updates,
-      updated: `Today, ${nowStr}`,
-    };
-    setNotes(notes.map((n) => (n.id === updated.id ? updated : n)));
+  const handleCreateVision = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!vTitle.trim()) return;
+    const created = await createVisionItem({
+      title: vTitle.trim(),
+      caption: vCaption.trim() || undefined,
+      category: vCategory,
+      accent_color: 'lavender',
+    });
+    setVisionItems((prev) => [created, ...prev]);
+    setVTitle('');
+    setVCaption('');
   };
 
-  const handleDeleteNote = (noteId: number, e?: React.MouseEvent) => {
-    if (e) e.stopPropagation();
-    const remaining = notes.filter((n) => n.id !== noteId);
-    setNotes(remaining);
-    if (activeNoteId === noteId) {
-      setActiveNoteId(remaining.length > 0 ? remaining[0].id : null);
-    }
-  };
+  const activePins = notes.filter((n) => !n.archived);
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
-      {/* 1. Header Card */}
-      <div className="bento-card" style={{ padding: '22px 26px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '16px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
-            <div
-              style={{
-                width: '42px',
-                height: '42px',
-                borderRadius: '12px',
-                background: 'linear-gradient(135deg, #6366F1 0%, #4F46E5 100%)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                color: '#FFFFFF',
-                boxShadow: '0 4px 12px rgba(79, 70, 229, 0.25)',
-              }}
-            >
-              <BookOpen size={22} />
-            </div>
-            <div>
-              <h1 style={{ fontFamily: 'var(--font-family-display)', fontSize: '1.375rem', fontWeight: 800, color: '#0F172A', margin: 0 }}>
-                Study & Project Notes
-              </h1>
-              <p style={{ fontSize: '0.8125rem', color: '#64748B', margin: '4px 0 0 0' }}>
-                Capture fast concepts, interview cheatsheets, and project architecture summaries.
-              </p>
-            </div>
-          </div>
+    <div className="max-w-6xl mx-auto flex flex-col gap-gutter-lg">
+      {/* Burnt-Orange Gradient Header */}
+      <header
+        aria-label="Notes workspace header"
+        className="bg-gradient-to-r from-accent-deep via-accent-deep to-sidebar text-on-accent-deep rounded-xl px-gutter-lg py-gutter-lg lg:px-gutter-xl flex flex-col lg:flex-row lg:items-center justify-between gap-gutter-lg"
+      >
+        <div className="flex flex-col gap-gutter-xs max-w-xl">
+          <span className="font-mono text-mono-sm text-on-accent-deep uppercase tracking-wider tabular-nums">
+            Thinking &amp; Synthesis · {activePins.length + entries.length} Active Notes
+          </span>
+          <h1 className="font-display text-display-lg-mobile lg:text-display-lg text-on-accent-deep text-balance">
+            Notes &amp; Pinboard
+          </h1>
+          <p className="font-body text-body-md text-on-accent-deep text-pretty">
+            Keep fleeting thoughts on the pinboard, long-form essays in the notebook, and 2026 direction on your vision board.
+          </p>
+        </div>
 
+        <div className="flex flex-wrap items-center gap-gutter-sm shrink-0">
           <button
             type="button"
-            className="btn-primary"
-            style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '9px 18px', fontSize: '0.875rem' }}
             onClick={() => {
-              setNewTitle('');
-              setNewCategory('Backend');
-              setNewContent('');
-              setFormError('');
-              setIsNewModalOpen(true);
+              setEditingNote(null);
+              setMode('pinboard');
+              setIsAddNoteOpen(true);
             }}
+            className="inline-flex items-center gap-gutter-xs bg-sidebar-surface text-on-sidebar border border-sidebar-border font-label text-label-sm px-gutter-md py-2.5 rounded-full hover:bg-sidebar transition-colors duration-state-change"
           >
-            <Plus size={16} /> New Note
+            <span className="material-symbols-outlined text-[16px]" aria-hidden="true">push_pin</span>
+            <span>New Pin</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setMode('notebook')}
+            className="inline-flex items-center justify-center gap-gutter-sm bg-surface text-on-surface font-label text-label-lg px-gutter-lg py-2.5 rounded-full hover:bg-surface-subtle transition-colors duration-state-change"
+          >
+            <span className="material-symbols-outlined text-[18px] text-accent-text" aria-hidden="true">edit_document</span>
+            <span>New Note</span>
           </button>
         </div>
+      </header>
 
-        {/* Filter Bar */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '18px', borderTop: '1px solid #F1F5F9', paddingTop: '14px', flexWrap: 'wrap' }}>
-          {categories.map((cat) => (
-            <button
-              key={cat}
-              type="button"
-              className={`filter-tab ${selectedCategory === cat ? 'active' : ''}`}
-              onClick={() => setSelectedCategory(cat)}
-              style={{ padding: '6px 14px', fontSize: '0.8125rem', borderRadius: '8px', fontWeight: 600, cursor: 'pointer' }}
-            >
-              {cat} {cat === 'All' ? `(${notes.length})` : `(${notes.filter((n) => n.category.toLowerCase() === cat.toLowerCase()).length})`}
-            </button>
-          ))}
+      {/* Sub-Navigation Pills */}
+      <nav aria-label="Notes sub-views" className="flex flex-wrap items-center justify-between gap-gutter-md border-b border-outline pb-gutter-sm">
+        <div className="flex flex-wrap items-center gap-gutter-xs" role="tablist">
+          {(
+            [
+              { id: 'pinboard', label: 'Sticky Pinboard', icon: 'push_pin' },
+              { id: 'notebook', label: 'Notebook', icon: 'menu_book' },
+              { id: 'vision', label: 'Vision Board', icon: 'auto_awesome' },
+            ] as const
+          ).map((t) => {
+            const active = mode === t.id;
+            return (
+              <button
+                key={t.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setMode(t.id)}
+                className={
+                  active
+                    ? 'inline-flex items-center gap-gutter-xs bg-sidebar text-on-sidebar font-label text-label-sm px-gutter-md py-2 rounded-full'
+                    : 'inline-flex items-center gap-gutter-xs text-on-surface-muted hover:text-on-surface hover:bg-surface-subtle font-label text-label-sm px-gutter-md py-2 rounded-full'
+                }
+              >
+                <span className="material-symbols-outlined text-[16px]" aria-hidden="true">{t.icon}</span>
+                <span>{t.label}</span>
+              </button>
+            );
+          })}
         </div>
-      </div>
+        <span className="font-mono text-mono-sm text-on-surface-muted tabular-nums">
+          {activePins.length} pinned · {entries.length} entries
+        </span>
+      </nav>
 
-      {/* 2. 2-Pane Editor Grid */}
-      <div style={{ display: 'grid', gridTemplateColumns: '340px 1fr', gap: '20px', alignItems: 'start' }}>
-        {/* Left Pane: Search & Notes List */}
-        <div className="bento-card" style={{ padding: '16px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
-          {/* Search Box */}
-          <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
-            <Search size={15} color="#94A3B8" style={{ position: 'absolute', left: '12px' }} />
-            <input
-              type="text"
-              placeholder="Search notes..."
-              className="form-input"
-              style={{ paddingLeft: '34px', fontSize: '0.8125rem', height: '36px' }}
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-            />
-          </div>
+      {/* Pinboard Mode — Exact Stitch 65% / 35% Asymmetric Layout */}
+      {mode === 'pinboard' && (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-start">
+          {/* LEFT 8 COLS: Sticky Pinboard 2-Col Card Grid */}
+          <section className="lg:col-span-8 flex flex-col gap-gutter-md">
+            <header className="flex items-center justify-between">
+              <h2 className="font-headline text-headline-md text-on-surface">Sticky Pinboard</h2>
+              <span className="font-mono text-mono-sm text-on-surface-muted tabular-nums">
+                {activePins.length} pinned
+              </span>
+            </header>
 
-          {/* Notes List */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', maxHeight: '560px', overflowY: 'auto', paddingRight: '2px' }}>
-            {filteredNotes.length === 0 ? (
-              <div style={{ padding: '24px 12px', textAlign: 'center', color: '#94A3B8', fontSize: '0.8125rem' }}>
-                No notes found matching "{searchQuery}".
+            {activePins.length === 0 ? (
+              <div className="bg-surface border border-dashed border-outline-strong rounded-lg p-gutter-xl flex flex-col items-start gap-gutter-sm">
+                <p className="font-body text-body-md text-on-surface-muted">
+                  No sticky pins yet. Create your first pin to capture fleeting thoughts.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditingNote(null);
+                    setIsAddNoteOpen(true);
+                  }}
+                  className="inline-flex items-center gap-1 bg-sidebar text-on-sidebar font-label text-label-sm px-gutter-md py-2 rounded-full"
+                >
+                  + New Pin
+                </button>
               </div>
             ) : (
-              filteredNotes.map((n) => {
-                const isSelected = activeNote?.id === n.id;
-                return (
-                  <div
-                    key={n.id}
-                    onClick={() => setActiveNoteId(n.id)}
-                    style={{
-                      padding: '12px 14px',
-                      borderRadius: '12px',
-                      background: isSelected ? '#EEF2FF' : '#FFFFFF',
-                      border: isSelected ? '1.5px solid #6366F1' : '1px solid #E2E8F0',
-                      cursor: 'pointer',
-                      transition: 'all 0.15s ease',
-                      position: 'relative',
-                    }}
-                  >
-                    <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '8px' }}>
-                      <div style={{ fontSize: '0.875rem', fontWeight: 700, color: isSelected ? '#4F46E5' : '#0F172A', lineHeight: 1.3 }}>
-                        {n.title}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-gutter-md">
+                {activePins.map((note, idx) => {
+                  const style = getStitchCardStyle(note.color, idx);
+                  return (
+                    <article
+                      key={note.id}
+                      className={`${style.card} rounded-lg p-gutter-lg flex flex-col justify-between gap-gutter-md min-h-[168px]`}
+                    >
+                      <div className="flex flex-col gap-gutter-xs">
+                        <div className="flex items-center justify-between gap-gutter-sm">
+                          <span className={`font-mono text-mono-sm uppercase tracking-wider ${style.eyebrow}`}>
+                            {note.category || 'PIN'}
+                          </span>
+                          <div className="flex items-center gap-1">
+                            <button
+                              type="button"
+                              aria-label={`Edit ${note.title || 'note'}`}
+                              onClick={() => {
+                                setEditingNote(note);
+                                setIsAddNoteOpen(true);
+                              }}
+                              className={`p-1 rounded hover:bg-black/5 ${style.meta}`}
+                            >
+                              <span className="material-symbols-outlined text-[15px]" aria-hidden="true">edit</span>
+                            </button>
+                            <button
+                              type="button"
+                              aria-label={`Delete ${note.title || 'note'}`}
+                              onClick={() => void onDeleteNote(note.id)}
+                              className={`p-1 rounded hover:bg-black/5 ${style.meta}`}
+                            >
+                              <span className="material-symbols-outlined text-[15px]" aria-hidden="true">delete</span>
+                            </button>
+                          </div>
+                        </div>
+
+                        <h3 className={`font-title text-title-lg ${style.title}`}>
+                          {note.title || 'Untitled Note'}
+                        </h3>
+                        {note.content && (
+                          <p className={`font-body text-body-md ${style.body}`}>
+                            {note.content}
+                          </p>
+                        )}
+                        {note.checklist_items.length > 0 && (
+                          <div className="flex flex-col gap-1 pt-1">
+                            {note.checklist_items.slice(0, 4).map((item) => (
+                              <label key={item.id} className="inline-flex items-center gap-2 cursor-pointer text-body-md">
+                                <input
+                                  type="checkbox"
+                                  checked={item.checked}
+                                  onChange={() => void onToggleChecklistItem(item)}
+                                  className="w-4 h-4 rounded-sm border-outline-strong text-accent"
+                                />
+                                <span className={item.checked ? 'line-through opacity-60' : ''}>{item.text}</span>
+                              </label>
+                            ))}
+                          </div>
+                        )}
                       </div>
+
+                      <span className={`font-mono text-mono-sm ${style.meta}`}>
+                        {new Date(note.updated_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+                      </span>
+                    </article>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+
+          {/* RIGHT 4 COLS: Dark 2026 Vision Board + White Notebook */}
+          <aside aria-label="Notebook and Vision Board" className="lg:col-span-4 flex flex-col gap-gutter-lg">
+            <section
+              onClick={() => setMode('vision')}
+              className="bg-sidebar text-on-sidebar border border-sidebar-border rounded-xl p-gutter-lg flex flex-col gap-gutter-md cursor-pointer hover:bg-sidebar-surface transition-colors duration-state-change"
+            >
+              <div className="flex items-center justify-between">
+                <h2 className="font-title text-title-md text-on-sidebar">2026 Vision Board</h2>
+                <span className="w-2 h-2 rounded-full bg-accent inline-block" aria-hidden="true" />
+              </div>
+              <p className="font-headline text-headline-md text-on-sidebar">
+                {visionItems[0]
+                  ? `“${visionItems[0].caption || visionItems[0].title}”`
+                  : '“Build fewer, deeper things with unhurried mornings.”'}
+              </p>
+              <div className="flex flex-wrap gap-gutter-xs">
+                {(visionItems.length > 0
+                  ? Array.from(new Set(visionItems.map((v) => v.category))).slice(0, 3)
+                  : ['Craft', 'Vitality', 'Calm Focus']
+                ).map((tag) => (
+                  <span
+                    key={tag}
+                    className="bg-sidebar-surface border border-sidebar-border text-on-sidebar-muted font-label text-label-sm px-gutter-sm py-1 rounded-full"
+                  >
+                    {tag}
+                  </span>
+                ))}
+              </div>
+            </section>
+
+            <section className="bg-surface border border-outline rounded-xl p-gutter-lg flex flex-col gap-gutter-md">
+              <header className="flex items-center justify-between">
+                <h2 className="font-headline text-headline-md text-on-surface">Notebook</h2>
+                <button
+                  type="button"
+                  onClick={() => setMode('notebook')}
+                  className="font-mono text-mono-sm text-on-surface-muted hover:text-on-surface"
+                >
+                  Recent
+                </button>
+              </header>
+              {entries.length === 0 ? (
+                <p className="font-body text-body-md text-on-surface-muted">
+                  No notebook entries yet. Click Notebook to write an essay or journal entry.
+                </p>
+              ) : (
+                <div className="flex flex-col divide-y divide-outline">
+                  {entries.slice(0, 4).map((entry) => {
+                    const words = entry.content.trim() ? entry.content.trim().split(/\s+/).length : 0;
+                    return (
+                      <button
+                        key={entry.id}
+                        type="button"
+                        onClick={() => setMode('notebook')}
+                        className="py-gutter-sm first:pt-0 last:pb-0 text-left flex flex-col gap-0.5 hover:opacity-80"
+                      >
+                        <span className="font-title text-title-md text-on-surface">{entry.title}</span>
+                        <span className="font-mono text-mono-sm text-on-surface-muted tabular-nums">
+                          {words} words · {entry.folder || entry.entry_type}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </section>
+          </aside>
+
+          <AddNoteModal
+            isOpen={isAddNoteOpen}
+            onClose={() => {
+              setIsAddNoteOpen(false);
+              setEditingNote(null);
+            }}
+            noteToEdit={editingNote}
+            onCreateNote={async (payload) => onCreateNote(payload)}
+            onUpdateNote={onUpdateNote}
+          />
+        </div>
+      )}
+
+      {/* Notebook Mode */}
+      {mode === 'notebook' && (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-start">
+          <section className="lg:col-span-5 bg-surface border border-outline rounded-xl p-gutter-xl flex flex-col gap-gutter-md">
+            <h2 className="font-headline text-headline-md text-on-surface">Write Note, Idea, or Journal Entry</h2>
+            <form className="flex flex-col gap-gutter-md" onSubmit={handleCreateEntry}>
+              <input
+                type="text"
+                className="rounded-DEFAULT border border-outline bg-surface px-3 py-2 text-body-md"
+                value={nbTitle}
+                onChange={(e) => setNbTitle(e.target.value)}
+                placeholder="Entry title"
+                required
+              />
+              <div className="grid grid-cols-2 gap-gutter-sm">
+                <select
+                  className="rounded-DEFAULT border border-outline bg-surface px-3 py-2 text-body-md"
+                  value={nbType}
+                  onChange={(e) => setNbType(e.target.value as 'note' | 'idea' | 'journal')}
+                >
+                  <option value="note">Notebook Note</option>
+                  <option value="idea">Idea / Thought</option>
+                  <option value="journal">Journal</option>
+                </select>
+                <input
+                  type="text"
+                  className="rounded-DEFAULT border border-outline bg-surface px-3 py-2 text-body-md"
+                  value={nbFolder}
+                  onChange={(e) => setNbFolder(e.target.value)}
+                  placeholder="Folder (General, DSA...)"
+                />
+              </div>
+              <textarea
+                className="rounded-DEFAULT border border-outline bg-surface px-3 py-2 text-body-md"
+                rows={6}
+                value={nbContent}
+                onChange={(e) => setNbContent(e.target.value)}
+                placeholder="Write freely..."
+              />
+              <button
+                type="submit"
+                className="bg-sidebar text-on-sidebar font-label text-label-lg px-gutter-lg py-2.5 rounded-full self-start"
+              >
+                Save Entry
+              </button>
+            </form>
+          </section>
+
+          <section className="lg:col-span-7 bg-surface border border-outline rounded-xl p-gutter-xl flex flex-col gap-gutter-md">
+            <div className="flex flex-wrap items-center justify-between gap-gutter-sm">
+              <h2 className="font-headline text-headline-md text-on-surface">Saved Entries ({entries.length})</h2>
+              <div className="flex items-center gap-gutter-xs">
+                <input
+                  type="text"
+                  className="rounded-full border border-outline bg-surface px-3 py-1.5 text-body-md"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Search notes..."
+                />
+                <select
+                  className="rounded-full border border-outline bg-surface px-3 py-1.5 text-body-md"
+                  value={entryTypeFilter}
+                  onChange={(e) => setEntryTypeFilter(e.target.value)}
+                >
+                  <option value="">All</option>
+                  <option value="note">Notes</option>
+                  <option value="idea">Ideas</option>
+                  <option value="journal">Journal</option>
+                </select>
+              </div>
+            </div>
+
+            {entries.length === 0 ? (
+              <p className="font-body text-body-md text-on-surface-muted">No entries match your filter yet.</p>
+            ) : (
+              <ul className="flex flex-col divide-y divide-outline">
+                {entries.map((entry) => (
+                  <li key={entry.id} className="py-gutter-sm flex items-start justify-between gap-gutter-md">
+                    <div className="flex flex-col gap-1">
+                      <span className="font-title text-title-md text-on-surface">{entry.title}</span>
+                      <span className="font-mono text-mono-sm text-on-surface-muted">
+                        {entry.entry_type} · {entry.folder}
+                      </span>
+                      {entry.content && (
+                        <p className="font-body text-body-md text-on-surface-muted">{entry.content}</p>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-gutter-xs shrink-0">
                       <button
                         type="button"
-                        onClick={(e) => handleDeleteNote(n.id, e)}
-                        title="Delete note"
-                        style={{
-                          background: 'none',
-                          border: 'none',
-                          cursor: 'pointer',
-                          color: '#94A3B8',
-                          padding: '2px',
-                          display: 'flex',
-                          alignItems: 'center',
+                        className="font-label text-label-sm bg-surface-subtle px-gutter-sm py-1 rounded-full"
+                        onClick={async () => {
+                          const updated = await updateNotebookEntry(entry.id, { pinned: !entry.pinned });
+                          setEntries((prev) => prev.map((e) => (e.id === updated.id ? updated : e)));
                         }}
                       >
-                        <Trash2 size={13} />
+                        {entry.pinned ? 'Unpin' : 'Pin'}
+                      </button>
+                      <button
+                        type="button"
+                        className="font-label text-label-sm text-status-overdue-text"
+                        onClick={async () => {
+                          await deleteNotebookEntry(entry.id);
+                          setEntries((prev) => prev.filter((e) => e.id !== entry.id));
+                        }}
+                      >
+                        Delete
                       </button>
                     </div>
-
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '0.6875rem', color: '#64748B', marginTop: '6px' }}>
-                      <span style={{ fontWeight: 600, padding: '2px 6px', background: isSelected ? '#E0E7FF' : '#F1F5F9', borderRadius: '4px', color: isSelected ? '#3730A3' : '#475569' }}>
-                        {n.category}
-                      </span>
-                      <span>{n.updated}</span>
-                    </div>
-                  </div>
-                );
-              })
+                  </li>
+                ))}
+              </ul>
             )}
-          </div>
+          </section>
         </div>
+      )}
 
-        {/* Right Pane: Note Editor */}
-        <div className="bento-card" style={{ padding: '22px 26px', display: 'flex', flexDirection: 'column', gap: '16px', minHeight: '520px' }}>
-          {activeNote ? (
-            <>
-              {/* Header Editor Controls */}
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderBottom: '1px solid #F1F5F9', paddingBottom: '14px', flexWrap: 'wrap', gap: '12px' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flex: 1, minWidth: '240px' }}>
-                  <input
-                    type="text"
-                    className="form-input"
-                    placeholder="Note Title"
-                    style={{
-                      fontFamily: 'var(--font-family-display)',
-                      fontSize: '1.25rem',
-                      fontWeight: 800,
-                      border: 'none',
-                      padding: '4px 0',
-                      color: '#0F172A',
-                      outline: 'none',
-                      background: 'transparent',
-                    }}
-                    value={activeNote.title}
-                    onChange={(e) => handleUpdateActiveNote({ title: e.target.value })}
-                  />
-                </div>
-
-                <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                  <select
-                    className="form-select"
-                    style={{ width: 'auto', padding: '5px 10px', fontSize: '0.75rem', fontWeight: 600, borderRadius: '6px' }}
-                    value={activeNote.category}
-                    onChange={(e) => handleUpdateActiveNote({ category: e.target.value })}
-                  >
-                    <option value="Backend">Backend</option>
-                    <option value="DSA">DSA</option>
-                    <option value="College">College</option>
-                    <option value="General">General</option>
-                  </select>
-
-                  <button
-                    type="button"
-                    className="btn-secondary"
-                    style={{ padding: '5px 10px', fontSize: '0.75rem', display: 'flex', alignItems: 'center', gap: '4px', color: '#DC2626' }}
-                    onClick={() => handleDeleteNote(activeNote.id)}
-                    title="Delete this note"
-                  >
-                    <Trash2 size={13} /> Delete
-                  </button>
-                </div>
-              </div>
-
-              {/* Note Content Textarea */}
-              <textarea
-                className="form-textarea"
-                style={{
-                  flex: 1,
-                  minHeight: '360px',
-                  resize: 'vertical',
-                  fontSize: '0.9375rem',
-                  lineHeight: '1.6',
-                  border: 'none',
-                  outline: 'none',
-                  background: 'transparent',
-                  padding: '4px 0',
-                  color: '#1E293B',
-                }}
-                value={activeNote.content}
-                placeholder="Write your note content, code snippets, or architectural plans here..."
-                onChange={(e) => handleUpdateActiveNote({ content: e.target.value })}
+      {/* Vision Board Mode */}
+      {mode === 'vision' && (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-start">
+          <section className="lg:col-span-5 bg-surface border border-outline rounded-xl p-gutter-xl flex flex-col gap-gutter-md">
+            <h2 className="font-headline text-headline-md text-on-surface">Add to Vision Board</h2>
+            <form className="flex flex-col gap-gutter-md" onSubmit={handleCreateVision}>
+              <input
+                type="text"
+                className="rounded-DEFAULT border border-outline bg-surface px-3 py-2 text-body-md"
+                value={vTitle}
+                onChange={(e) => setVTitle(e.target.value)}
+                placeholder="Vision title (e.g. Build LifeOS & Ship FastAPI SaaS)"
+                required
               />
-
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '0.75rem', color: '#94A3B8', borderTop: '1px solid #F1F5F9', paddingTop: '10px' }}>
-                <span>Category: <strong style={{ color: '#475569' }}>{activeNote.category}</strong></span>
-                <span>Last updated: {activeNote.updated}</span>
-              </div>
-            </>
-          ) : (
-            <div style={{ padding: '60px 20px', textAlign: 'center', color: '#94A3B8' }}>
-              <p style={{ fontSize: '1rem', fontWeight: 600, color: '#64748B' }}>No note selected</p>
-              <p style={{ fontSize: '0.8125rem' }}>Choose a note from the left list or create a new note.</p>
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* 3. Create New Note Modal */}
-      {isNewModalOpen && (
-        <div className="modal-overlay" onClick={() => setIsNewModalOpen(false)} role="dialog" aria-modal="true">
-          <div className="modal-card" onClick={(e) => e.stopPropagation()}>
-            <div className="modal-header">
-              <h3 className="modal-title">Create New Note</h3>
-              <button type="button" className="modal-close-btn" onClick={() => setIsNewModalOpen(false)}>
-                <X size={18} />
+              <input
+                type="text"
+                className="rounded-DEFAULT border border-outline bg-surface px-3 py-2 text-body-md"
+                value={vCaption}
+                onChange={(e) => setVCaption(e.target.value)}
+                placeholder="Why this matters (optional)"
+              />
+              <select
+                className="rounded-DEFAULT border border-outline bg-surface px-3 py-2 text-body-md"
+                value={vCategory}
+                onChange={(e) => setVCategory(e.target.value)}
+              >
+                <option value="Career">Career</option>
+                <option value="Health">Health</option>
+                <option value="Lifestyle">Lifestyle</option>
+                <option value="Learning">Learning</option>
+              </select>
+              <button
+                type="submit"
+                className="bg-sidebar text-on-sidebar font-label text-label-lg px-gutter-lg py-2.5 rounded-full self-start"
+              >
+                Pin Vision
               </button>
-            </div>
-
-            <form onSubmit={handleCreateNote}>
-              <div className="modal-body">
-                {formError && (
-                  <div style={{ padding: '8px 12px', background: '#FEF2F2', border: '1px solid #FECACA', borderRadius: '8px', color: '#DC2626', fontSize: '0.8125rem' }}>
-                    {formError}
-                  </div>
-                )}
-
-                <div className="form-group">
-                  <label className="form-label">
-                    Note Title *
-                  </label>
-                  <input
-                    type="text"
-                    className="form-input"
-                    placeholder="e.g. FastAPI Dependency Injection"
-                    value={newTitle}
-                    onChange={(e) => {
-                      setNewTitle(e.target.value);
-                      if (formError) setFormError('');
-                    }}
-                    autoFocus
-                  />
-                </div>
-
-                <div className="form-group">
-                  <label className="form-label">Category</label>
-                  <select
-                    className="form-select"
-                    value={newCategory}
-                    onChange={(e) => setNewCategory(e.target.value)}
-                  >
-                    <option value="Backend">Backend</option>
-                    <option value="DSA">DSA</option>
-                    <option value="College">College</option>
-                    <option value="General">General</option>
-                  </select>
-                </div>
-
-                <div className="form-group">
-                  <label className="form-label">Note Content</label>
-                  <textarea
-                    className="form-textarea"
-                    placeholder="A short test note about FastAPI dependencies..."
-                    rows={4}
-                    value={newContent}
-                    onChange={(e) => setNewContent(e.target.value)}
-                  />
-                </div>
-              </div>
-
-              <div className="modal-footer">
-                <button type="button" className="btn-secondary" onClick={() => setIsNewModalOpen(false)}>
-                  Cancel
-                </button>
-                <button type="submit" className="btn-primary">
-                  Create Note
-                </button>
-              </div>
             </form>
-          </div>
+          </section>
+
+          <section className="lg:col-span-7 bg-surface border border-outline rounded-xl p-gutter-xl flex flex-col gap-gutter-md">
+            <h2 className="font-headline text-headline-md text-on-surface">Vision Board</h2>
+            {visionItems.length === 0 ? (
+              <p className="font-body text-body-md text-on-surface-muted">
+                Pin your core aspirations, milestones, and focus themes here.
+              </p>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-gutter-md">
+                {visionItems.map((v) => (
+                  <article key={v.id} className="bg-sidebar text-on-sidebar rounded-lg p-gutter-md flex flex-col gap-gutter-xs">
+                    <div className="flex items-center justify-between">
+                      <span className="font-mono text-mono-sm text-accent uppercase">{v.category}</span>
+                      <button
+                        type="button"
+                        className="font-label text-label-sm text-on-sidebar-muted hover:text-on-sidebar"
+                        onClick={async () => {
+                          await deleteVisionItem(v.id);
+                          setVisionItems((prev) => prev.filter((it) => it.id !== v.id));
+                        }}
+                      >
+                        Delete
+                      </button>
+                    </div>
+                    <strong className="font-headline text-headline-md text-on-sidebar">{v.title}</strong>
+                    {v.caption && <p className="font-body text-body-md text-on-sidebar-muted">{v.caption}</p>}
+                  </article>
+                ))}
+              </div>
+            )}
+          </section>
         </div>
       )}
     </div>
   );
 };
-

@@ -11,6 +11,9 @@ class Goal(Base):
     __tablename__ = "goals"
 
     id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True, index=True)
+    owner_user_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("users.id", ondelete="RESTRICT"), nullable=False, index=True
+    )
     title: Mapped[str] = mapped_column(String(255), nullable=False)
     description: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     category: Mapped[str] = mapped_column(String(50), default="General", nullable=False)
@@ -40,7 +43,6 @@ class GoalMilestone(Base):
     )
     title: Mapped[str] = mapped_column(String(255), nullable=False)
     completed: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
-    status: Mapped[str] = mapped_column(String(20), default="NOT_STARTED", nullable=False)
     due_date: Mapped[Optional[date]] = mapped_column(Date, nullable=True)
     order_index: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     
@@ -49,4 +51,3 @@ class GoalMilestone(Base):
     )
 
     goal: Mapped["Goal"] = relationship("Goal", back_populates="milestones")
-    tasks: Mapped[List["Task"]] = relationship("Task", back_populates="milestone")

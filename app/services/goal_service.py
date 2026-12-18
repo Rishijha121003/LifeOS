@@ -1,5 +1,5 @@
 from typing import List, Optional
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 from sqlalchemy import select
 
 from app.models.goal import Goal, GoalMilestone
@@ -8,31 +8,16 @@ from app.schemas.goal import GoalCreate, GoalUpdate, GoalMilestoneCreate, GoalMi
 
 
 def calculate_goal_progress(goal: Goal) -> float:
-    """
-    Calculates goal progress strictly according to hierarchy:
-    - Tasks contribute to Milestones.
-    - Milestones determine Goal progress.
-    - If no milestones exist, direct tasks determine goal progress.
-    """
-    if goal.milestones and len(goal.milestones) > 0:
-        milestone_scores = []
-        for m in goal.milestones:
-            if m.completed or m.status == "COMPLETED":
-                milestone_scores.append(1.0)
-            elif m.tasks and len(m.tasks) > 0:
-                completed_tasks = sum(1 for t in m.tasks if t.completed)
-                milestone_scores.append(completed_tasks / float(len(m.tasks)))
-            else:
-                milestone_scores.append(0.0)
-        return round((sum(milestone_scores) / float(len(goal.milestones))) * 100.0, 2)
-    elif goal.tasks and len(goal.tasks) > 0:
-        completed_tasks = sum(1 for t in goal.tasks if t.completed)
-        return round((completed_tasks / float(len(goal.tasks))) * 100.0, 2)
-    return 0.0
+    total_items = len(goal.milestones) + len(goal.tasks)
+    if total_items == 0:
+        return 0.0
+    completed_items = sum(1 for m in goal.milestones if m.completed) + sum(1 for t in goal.tasks if t.completed)
+    return round((completed_items / float(total_items)) * 100.0, 2)
 
 
-def create_goal(db: Session, payload: GoalCreate) -> Goal:
+def create_goal(db: Session, payload: GoalCreate, owner_user_id: int) -> Goal:
     goal = Goal(
+        owner_user_id=owner_user_id,
         title=payload.title,
         description=payload.description,
         category=payload.category,
@@ -40,10 +25,8 @@ def create_goal(db: Session, payload: GoalCreate) -> Goal:
         status=payload.status,
     )
     db.add(goal)
-    db.commit()
-    db.refresh(goal)
-
     if payload.milestones:
+        db.flush()
         for m in payload.milestones:
             ms = GoalMilestone(
                 goal_id=goal.id,
@@ -52,18 +35,39 @@ def create_goal(db: Session, payload: GoalCreate) -> Goal:
                 order_index=m.order_index
             )
             db.add(ms)
-        db.commit()
-        db.refresh(goal)
-
-    return goal
+    db.commit()
+    return get_goal(db, goal.id, owner_user_id)  # type: ignore[return-value]
 
 
-def get_goal(db: Session, goal_id: int) -> Optional[Goal]:
-    return db.get(Goal, goal_id)
+def get_goal(db: Session, goal_id: int, owner_user_id: int) -> Optional[Goal]:
+    stmt = (
+        select(Goal)
+        .options(selectinload(Goal.milestones), selectinload(Goal.tasks))
+        .where(Goal.id == goal_id, Goal.owner_user_id == owner_user_id)
+    )
+    return db.scalars(stmt).first()
 
 
-def list_goals(db: Session, category: Optional[str] = None, status: Optional[str] = None) -> List[Goal]:
-    stmt = select(Goal)
+def get_milestone(db: Session, milestone_id: int, owner_user_id: int) -> Optional[GoalMilestone]:
+    stmt = (
+        select(GoalMilestone)
+        .join(Goal, GoalMilestone.goal_id == Goal.id)
+        .where(GoalMilestone.id == milestone_id, Goal.owner_user_id == owner_user_id)
+    )
+    return db.scalars(stmt).first()
+
+
+def list_goals(
+    db: Session,
+    owner_user_id: int,
+    category: Optional[str] = None,
+    status: Optional[str] = None,
+) -> List[Goal]:
+    stmt = (
+        select(Goal)
+        .options(selectinload(Goal.milestones), selectinload(Goal.tasks))
+        .where(Goal.owner_user_id == owner_user_id)
+    )
     if category:
         stmt = stmt.where(Goal.category == category)
     if status:

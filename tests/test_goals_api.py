@@ -40,16 +40,16 @@ def test_goals_crud_milestones_and_task_linking_api(client):
     assert link_res.status_code == 200
     assert link_res.json()["goal_id"] == goal_id
 
-    # 5. Complete 1 milestone out of 2 milestones
+    # 5. Complete 1 milestone out of 3 total items (2 milestones + 1 task)
     complete_ms = client.patch(f"/api/v1/goals/milestones/{ms_id}", json={"completed": True})
     assert complete_ms.status_code == 200
     assert complete_ms.json()["completed"] is True
 
-    # 6. Check goal progress (1/2 milestones = 50.0%)
+    # 6. Check goal progress (1/3 = 33.33%)
     detail_res = client.get(f"/api/v1/goals/{goal_id}")
     assert detail_res.status_code == 200
     details = detail_res.json()
-    assert details["progress_percentage"] == 50.0
+    assert details["progress_percentage"] == 33.33
     assert len(details["milestones"]) == 2
     assert len(details["tasks"]) == 1
 

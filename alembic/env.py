@@ -20,8 +20,21 @@ config = context.config
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)
 
-# Set database URL dynamically from environment
-database_url = os.getenv("DATABASE_URL", "postgresql://postgres:postgres@localhost:5432/lifeos_db")
+# Resolve database URL: explicit -x db_url or explicit config option takes precedence,
+# otherwise share the exact resolved URL from app.db.session.
+_PLACEHOLDER_URL = "driver://user:pass@localhost/dbname"
+_x_args = context.get_x_argument(as_dictionary=True)
+_configured_url = config.get_main_option("sqlalchemy.url")
+
+if _x_args.get("db_url"):
+    database_url = _x_args["db_url"]
+elif _configured_url and _configured_url != _PLACEHOLDER_URL:
+    database_url = _configured_url
+else:
+    from app.db.session import DATABASE_URL as RESOLVED_DATABASE_URL
+
+    database_url = RESOLVED_DATABASE_URL
+
 config.set_main_option("sqlalchemy.url", database_url)
 
 from app.db.base import Base
@@ -37,6 +50,7 @@ def run_migrations_offline() -> None:
         url=url,
         target_metadata=target_metadata,
         literal_binds=True,
+        render_as_batch=bool(url and url.startswith("sqlite")),
         dialect_opts={"paramstyle": "named"},
     )
 
@@ -46,6 +60,7 @@ def run_migrations_offline() -> None:
 
 def run_migrations_online() -> None:
     """Run migrations in 'online' mode."""
+    url = config.get_main_option("sqlalchemy.url")
     connectable = engine_from_config(
         config.get_section(config.config_ini_section, {}),
         prefix="sqlalchemy.",
@@ -54,7 +69,9 @@ def run_migrations_online() -> None:
 
     with connectable.connect() as connection:
         context.configure(
-            connection=connection, target_metadata=target_metadata
+            connection=connection,
+            target_metadata=target_metadata,
+            render_as_batch=bool(url and url.startswith("sqlite")),
         )
 
         with context.begin_transaction():

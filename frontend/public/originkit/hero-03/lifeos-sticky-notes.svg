@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="480" viewBox="0 0 600 480" fill="none">
+  <defs>
+    <filter id="cardShadow" x="-10%" y="-10%" width="125%" height="125%">
+      <feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#2D2318" flood-opacity="0.12"/>
+    </filter>
+    <filter id="noteShadow" x="-10%" y="-10%" width="125%" height="125%">
+      <feDropShadow dx="0" dy="6" stdDeviation="7" flood-color="#2D2318" flood-opacity="0.10"/>
+    </filter>
+  </defs>
+
+  <!-- Warm Cream Canvas Card -->
+  <rect x="20" y="20" width="560" height="440" rx="28" fill="#FFFDF7" stroke="#E8DFC8" stroke-width="2" filter="url(#cardShadow)"/>
+
+  <!-- Header -->
+  <circle cx="56" cy="58" r="7" fill="#E89E5C"/>
+  <text x="74" y="63" font-family="system-ui, -apple-system, sans-serif" font-size="14" font-weight="700" letter-spacing="1.4" fill="#8C7A62">STICKY NOTES</text>
+  <rect x="466" y="43" width="84" height="28" rx="14" fill="#FAF2DE" stroke="#E8DFC8" stroke-width="1"/>
+  <text x="508" y="61" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="12" font-weight="600" fill="#786852">3 pinned</text>
+
+  <!-- Note 1: Warm Butter Yellow (slightly tilted left) -->
+  <g transform="translate(52, 98) rotate(-2.5)" filter="url(#noteShadow)">
+    <rect width="236" height="156" rx="16" fill="#FFF4B8" stroke="#EAD988" stroke-width="1.5"/>
+    <rect x="92" y="-7" width="52" height="14" rx="4" fill="#EBD7A0" opacity="0.85"/>
+    <text x="20" y="34" font-family="system-ui, -apple-system, sans-serif" font-size="12" font-weight="700" fill="#8B6F20">MORNING IDEA</text>
+    <text x="20" y="62" font-family="Georgia, serif" font-size="17" font-weight="600" fill="#322A1B">Keep today light:</text>
+    <text x="20" y="86" font-family="Georgia, serif" font-size="17" fill="#322A1B">finish one deep block</text>
+    <text x="20" y="110" font-family="Georgia, serif" font-size="17" fill="#322A1B">before checking messages.</text>
+    <text x="20" y="138" font-family="system-ui, -apple-system, sans-serif" font-size="12" fill="#8C7940">08:15 AM</text>
+  </g>
+
+  <!-- Note 2: Soft Lavender (slightly tilted right) -->
+  <g transform="translate(310, 92) rotate(2.2)" filter="url(#noteShadow)">
+    <rect width="236" height="156" rx="16" fill="#EFE7FE" stroke="#D7C7FA" stroke-width="1.5"/>
+    <rect x="92" y="-7" width="52" height="14" rx="4" fill="#D4C2F7" opacity="0.85"/>
+    <text x="20" y="34" font-family="system-ui, -apple-system, sans-serif" font-size="12" font-weight="700" fill="#6D48B8">QUICK REMINDER</text>
+    <text x="20" y="64" font-family="system-ui, -apple-system, sans-serif" font-size="16" font-weight="600" fill="#2A213F">Review DSA Arrays</text>
+    <text x="20" y="88" font-family="system-ui, -apple-system, sans-serif" font-size="15" fill="#473A66">• Two pointers edge cases</text>
+    <text x="20" y="112" font-family="system-ui, -apple-system, sans-serif" font-size="15" fill="#473A66">• Sliding window notes</text>
+    <text x="20" y="138" font-family="system-ui, -apple-system, sans-serif" font-size="12" fill="#7B65AC">Pinned</text>
+  </g>
+
+  <!-- Note 3: Pastel Blush Pink (bottom centered-left) -->
+  <g transform="translate(86, 278) rotate(1.3)" filter="url(#noteShadow)">
+    <rect width="276" height="144" rx="16" fill="#FCE8EE" stroke="#F1C7D5" stroke-width="1.5"/>
+    <text x="20" y="34" font-family="system-ui, -apple-system, sans-serif" font-size="12" font-weight="700" fill="#AD4368">GRATITUDE</text>
+    <text x="20" y="64" font-family="Georgia, serif" font-size="17" fill="#3B232C">Evening walk without phone</text>
+    <text x="20" y="88" font-family="Georgia, serif" font-size="17" fill="#3B232C">cleared my head completely.</text>
+    <rect x="20" y="108" width="96" height="22" rx="11" fill="#F9D5E1"/>
+    <text x="68" y="123" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="11" font-weight="600" fill="#9E375B">Calm Mind</text>
+  </g>
+
+  <!-- Note 4: Soft Sage Mini Chip -->
+  <g transform="translate(384, 290) rotate(-2)" filter="url(#noteShadow)">
+    <rect width="166" height="128" rx="16" fill="#E5F2E4" stroke="#C6DFC4" stroke-width="1.5"/>
+    <text x="18" y="34" font-family="system-ui, -apple-system, sans-serif" font-size="12" font-weight="700" fill="#327246">BOOKMARK</text>
+    <text x="18" y="62" font-family="system-ui, -apple-system, sans-serif" font-size="15" font-weight="600" fill="#203D29">Read 15 pages</text>
+    <text x="18" y="84" font-family="system-ui, -apple-system, sans-serif" font-size="14" fill="#3B6147">before sleep</text>
+    <circle cx="28" cy="107" r="6" fill="#41935A"/>
+    <text x="42" y="111" font-family="system-ui, -apple-system, sans-serif" font-size="12" font-weight="600" fill="#327246">Saved</text>
+  </g>
+</svg>

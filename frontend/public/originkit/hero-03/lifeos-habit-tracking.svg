@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="480" viewBox="0 0 600 480" fill="none">
+  <defs>
+    <filter id="cardShadow" x="-10%" y="-10%" width="125%" height="125%">
+      <feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#2D2318" flood-opacity="0.12"/>
+    </filter>
+  </defs>
+
+  <rect x="20" y="20" width="560" height="440" rx="28" fill="#FFFDF7" stroke="#E8DFC8" stroke-width="2" filter="url(#cardShadow)"/>
+
+  <!-- Header -->
+  <circle cx="56" cy="58" r="7" fill="#469D63"/>
+  <text x="74" y="63" font-family="system-ui, -apple-system, sans-serif" font-size="14" font-weight="700" letter-spacing="1.4" fill="#8C7A62">HABIT TRACKING</text>
+  <rect x="438" y="42" width="112" height="30" rx="15" fill="#E5F2E4" stroke="#C5DFC3" stroke-width="1"/>
+  <text x="494" y="61" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="12" font-weight="700" fill="#2E7546">12-day streak</text>
+
+  <!-- Habit Row 1 -->
+  <rect x="44" y="96" width="512" height="98" rx="18" fill="#FAF6EE" stroke="#EAE1CE" stroke-width="1.5"/>
+  <circle cx="78" cy="145" r="14" fill="#469D63"/>
+  <path d="M72 145L76.5 149.5L85 140.5" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="106" y="138" font-family="system-ui, -apple-system, sans-serif" font-size="18" font-weight="700" fill="#2A241E">Morning Stretch</text>
+  <text x="106" y="162" font-family="system-ui, -apple-system, sans-serif" font-size="13" fill="#7D7060">Last 7 days · 6/7 completed</text>
+  <!-- 7-day micro-strip -->
+  <g transform="translate(362, 134)">
+    <rect x="0" y="0" width="18" height="18" rx="5" fill="#469D63"/>
+    <rect x="24" y="0" width="18" height="18" rx="5" fill="#469D63"/>
+    <rect x="48" y="0" width="18" height="18" rx="5" fill="#469D63"/>
+    <rect x="72" y="0" width="18" height="18" rx="5" fill="#E6DEC8"/>
+    <rect x="96" y="0" width="18" height="18" rx="5" fill="#469D63"/>
+    <rect x="120" y="0" width="18" height="18" rx="5" fill="#469D63"/>
+    <rect x="144" y="0" width="18" height="18" rx="5" fill="#469D63"/>
+  </g>
+
+  <!-- Habit Row 2 -->
+  <rect x="44" y="210" width="512" height="98" rx="18" fill="#FAF6EE" stroke="#EAE1CE" stroke-width="1.5"/>
+  <circle cx="78" cy="259" r="14" fill="#469D63"/>
+  <path d="M72 259L76.5 263.5L85 254.5" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="106" y="252" font-family="system-ui, -apple-system, sans-serif" font-size="18" font-weight="700" fill="#2A241E">Read 20 Minutes</text>
+  <text x="106" y="276" font-family="system-ui, -apple-system, sans-serif" font-size="13" fill="#7D7060">Last 7 days · 7/7 completed</text>
+  <g transform="translate(362, 248)">
+    <rect x="0" y="0" width="18" height="18" rx="5" fill="#8D6EE6"/>
+    <rect x="24" y="0" width="18" height="18" rx="5" fill="#8D6EE6"/>
+    <rect x="48" y="0" width="18" height="18" rx="5" fill="#8D6EE6"/>
+    <rect x="72" y="0" width="18" height="18" rx="5" fill="#8D6EE6"/>
+    <rect x="96" y="0" width="18" height="18" rx="5" fill="#8D6EE6"/>
+    <rect x="120" y="0" width="18" height="18" rx="5" fill="#8D6EE6"/>
+    <rect x="144" y="0" width="18" height="18" rx="5" fill="#8D6EE6"/>
+  </g>
+
+  <!-- Habit Row 3 -->
+  <rect x="44" y="324" width="512" height="98" rx="18" fill="#FAF6EE" stroke="#EAE1CE" stroke-width="1.5"/>
+  <circle cx="78" cy="373" r="14" fill="#FFFFFF" stroke="#CBBFA8" stroke-width="2"/>
+  <text x="106" y="366" font-family="system-ui, -apple-system, sans-serif" font-size="18" font-weight="700" fill="#2A241E">Sleep Before 10:30 PM</text>
+  <text x="106" y="390" font-family="system-ui, -apple-system, sans-serif" font-size="13" fill="#7D7060">Last 7 days · 5/7 completed</text>
+  <g transform="translate(362, 362)">
+    <rect x="0" y="0" width="18" height="18" rx="5" fill="#E2874C"/>
+    <rect x="24" y="0" width="18" height="18" rx="5" fill="#E2874C"/>
+    <rect x="48" y="0" width="18" height="18" rx="5" fill="#E6DEC8"/>
+    <rect x="72" y="0" width="18" height="18" rx="5" fill="#E2874C"/>
+    <rect x="96" y="0" width="18" height="18" rx="5" fill="#E2874C"/>
+    <rect x="120" y="0" width="18" height="18" rx="5" fill="#E2874C"/>
+    <rect x="144" y="0" width="18" height="18" rx="5" fill="#FFFFFF" stroke="#D7CEB8" stroke-width="1.5"/>
+  </g>
+</svg>

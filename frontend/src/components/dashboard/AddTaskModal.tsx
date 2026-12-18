@@ -1,14 +1,19 @@
 import React, { useState, useEffect } from 'react';
-import type { Task, TaskCreatePayload, PriorityLevel } from '../../types/task';
-import type { Goal, GoalMilestone } from '../../types/goal';
-import { fetchGoals, fetchGoalDetail } from '../../api/goals';
-import { X } from 'lucide-react';
+import type { Task, TaskCreatePayload, PriorityLevel, TimeBlock } from '../../types/task';
+import type { Goal } from '../../types/goal';
+import { fetchGoals } from '../../api/goals';
+import { getTodayLocalDate } from '../../utils/date';
+import { Calendar, Check, Clock, Edit3, Flag, Target } from 'lucide-react';
+import { FormErrorBanner, FormField, FormFooter, LifeOSFormModal } from '../forms';
 
 interface AddTaskModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onSubmit: (payload: TaskCreatePayload, editingTaskId?: number) => void;
+  onSubmit: (payload: TaskCreatePayload, editingTaskId?: number) => Promise<void> | void;
   taskToEdit?: Task | null;
+  defaultDueDate?: string;
+  goals?: Goal[];
+  mode?: 'task' | 'event';
 }
 
 export const AddTaskModal: React.FC<AddTaskModalProps> = ({
@@ -16,254 +21,282 @@ export const AddTaskModal: React.FC<AddTaskModalProps> = ({
   onClose,
   onSubmit,
   taskToEdit,
+  defaultDueDate,
+  goals,
+  mode = 'task',
 }) => {
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [priority, setPriority] = useState<PriorityLevel>('medium');
   const [dueDate, setDueDate] = useState('');
-  const [dueTime, setDueTime] = useState('18:00');
+  const [dueTime, setDueTime] = useState('');
+  const [timeBlock, setTimeBlock] = useState<TimeBlock | ''>('');
   const [estimatedDuration, setEstimatedDuration] = useState<number>(30);
   const [goalId, setGoalId] = useState<number | null>(null);
-  const [milestoneId, setMilestoneId] = useState<number | null>(null);
   const [availableGoals, setAvailableGoals] = useState<Goal[]>([]);
-  const [availableMilestones, setAvailableMilestones] = useState<GoalMilestone[]>([]);
   const [error, setError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
-    if (isOpen) {
-      fetchGoals('all')
-        .then((goals) => setAvailableGoals(goals.filter((g) => g.status === 'active')))
+    if (!isOpen) return;
+    if (goals) {
+      setAvailableGoals(goals.filter((g) => g.status === 'active'));
+    } else {
+      fetchGoals(undefined, 'active')
+        .then((rows) => setAvailableGoals(rows))
         .catch(() => setAvailableGoals([]));
     }
-  }, [isOpen]);
-
-  useEffect(() => {
-    if (goalId) {
-      fetchGoalDetail(goalId)
-        .then((detail) => setAvailableMilestones(detail.milestones || []))
-        .catch(() => setAvailableMilestones([]));
-    } else {
-      setAvailableMilestones([]);
-      setMilestoneId(null);
-    }
-  }, [goalId]);
+  }, [isOpen, goals]);
 
   useEffect(() => {
     if (taskToEdit) {
       setTitle(taskToEdit.title);
       setDescription(taskToEdit.description || '');
       setPriority(taskToEdit.priority);
-      setDueDate(taskToEdit.due_date || new Date().toISOString().split('T')[0]);
-      setDueTime(taskToEdit.due_time || '18:00');
+      setDueDate(taskToEdit.due_date || defaultDueDate || getTodayLocalDate());
+      setDueTime(taskToEdit.due_time ? taskToEdit.due_time.slice(0, 5) : '');
+      setTimeBlock(taskToEdit.time_block || '');
       setEstimatedDuration(taskToEdit.estimated_duration_minutes || 30);
       setGoalId(taskToEdit.goal_id || null);
-      setMilestoneId(taskToEdit.milestone_id || null);
     } else {
       setTitle('');
       setDescription('');
       setPriority('medium');
-      setDueDate(new Date().toISOString().split('T')[0]);
-      setDueTime('18:00');
-      setEstimatedDuration(30);
+      setDueDate(defaultDueDate || getTodayLocalDate());
+      setDueTime(mode === 'event' ? '10:00' : '');
+      setTimeBlock('');
+      setEstimatedDuration(mode === 'event' ? 60 : 30);
       setGoalId(null);
-      setMilestoneId(null);
     }
     setError('');
-  }, [taskToEdit, isOpen]);
+  }, [taskToEdit, isOpen, defaultDueDate, mode]);
 
-  if (!isOpen) return null;
-
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim()) {
-      setError('Task title is required');
+      setError(mode === 'event' ? 'Event title is required' : 'Task title is required');
       return;
     }
 
-    onSubmit(
-      {
-        title: title.trim(),
-        description: description.trim() || null,
-        priority,
-        due_date: dueDate || null,
-        due_time: dueTime || null,
-        estimated_duration_minutes: Number(estimatedDuration) || 30,
-        goal_id: goalId,
-        milestone_id: milestoneId,
-      },
-      taskToEdit?.id
-    );
-
-    onClose();
+    setSubmitting(true);
+    setError('');
+    try {
+      await onSubmit(
+        {
+          title: title.trim(),
+          description: description.trim() || null,
+          priority,
+          due_date: dueDate || null,
+          due_time: dueTime || null,
+          time_block: timeBlock || null,
+          estimated_duration_minutes: Number(estimatedDuration) || 30,
+          goal_id: goalId,
+        },
+        taskToEdit?.id,
+      );
+      onClose();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to save task');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
+  const isEventMode = !taskToEdit && mode === 'event';
+  const variant = taskToEdit ? 'edit-task' : isEventMode ? 'event' : 'task';
+  const modalTitle = taskToEdit ? 'Edit Task' : isEventMode ? 'Add Event' : 'Create New Task';
+  const modalSubtitle = taskToEdit
+    ? 'Update your task details'
+    : isEventMode
+      ? "Plan what's next"
+      : 'Add a new task to your day';
+  const primaryLabel = submitting
+    ? taskToEdit
+      ? 'Saving...'
+      : isEventMode
+        ? 'Scheduling...'
+        : 'Creating...'
+    : taskToEdit
+      ? 'Update Task'
+      : isEventMode
+        ? 'Add Event'
+        : 'Create Task';
+
+  const priorityFlagColor =
+    priority === 'high' ? '#EF4444' : priority === 'low' ? '#10B981' : '#F59E0B';
+
   return (
-    <div className="modal-overlay" onClick={onClose}>
-      <div
-        className="modal-card"
-        onClick={(e) => e.stopPropagation()}
-        role="dialog"
-        aria-modal="true"
-      >
-        <div className="modal-header">
-          <h3 className="modal-title">
-            {taskToEdit ? 'Edit Task' : 'Create New Task'}
-          </h3>
-          <button type="button" className="modal-close-btn" onClick={onClose}>
-            <X size={18} />
-          </button>
+    <LifeOSFormModal
+      isOpen={isOpen}
+      onClose={onClose}
+      variant={variant}
+      badgeIcon={
+        taskToEdit ? (
+          <Edit3 size={16} />
+        ) : isEventMode ? (
+          <Calendar size={16} />
+        ) : (
+          <Check size={17} strokeWidth={2.8} />
+        )
+      }
+      title={modalTitle}
+      subtitle={modalSubtitle}
+      disabled={submitting}
+      labelledBy="lfm-task-modal-title"
+    >
+      <form onSubmit={handleSubmit} className="lfm-form">
+        <FormErrorBanner message={error} />
+
+        <FormField
+          label={isEventMode ? 'Event Title' : 'Task Title'}
+          htmlFor="task-title"
+          required
+        >
+          <input
+            id="task-title"
+            type="text"
+            className="lfm-input"
+            placeholder={isEventMode ? 'e.g. Team Standup' : 'e.g. Complete DSA practice'}
+            value={title}
+            onChange={(e) => {
+              setTitle(e.target.value);
+              if (error) setError('');
+            }}
+            disabled={submitting}
+            autoFocus
+          />
+        </FormField>
+
+        <FormField label="Description" htmlFor="task-description" optional>
+          <textarea
+            id="task-description"
+            className="lfm-textarea"
+            placeholder={isEventMode ? 'Add event details...' : 'Add more details...'}
+            rows={2}
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            disabled={submitting}
+          />
+        </FormField>
+
+        <div className="lfm-row-task-meta">
+          <FormField label="Priority" htmlFor="task-priority">
+            <div className="lfm-input-with-icon">
+              <span className="lfm-prefix-icon" style={{ color: priorityFlagColor }}>
+                <Flag size={13} fill={priorityFlagColor} />
+              </span>
+              <select
+                id="task-priority"
+                className="lfm-select"
+                value={priority}
+                onChange={(e) => setPriority(e.target.value as PriorityLevel)}
+                disabled={submitting}
+              >
+                <option value="low">Low</option>
+                <option value="medium">Medium</option>
+                <option value="high">High</option>
+              </select>
+            </div>
+          </FormField>
+
+          <FormField label="Due Date" htmlFor="task-date">
+            <div className="lfm-input-with-icon">
+              <span className="lfm-prefix-icon">
+                <Calendar size={14} />
+              </span>
+              <input
+                id="task-date"
+                type="date"
+                className="lfm-input"
+                value={dueDate}
+                onChange={(e) => setDueDate(e.target.value)}
+                disabled={submitting}
+              />
+            </div>
+          </FormField>
+
+          <FormField label="Duration" htmlFor="task-duration">
+            <select
+              id="task-duration"
+              className="lfm-select"
+              value={estimatedDuration}
+              onChange={(e) => setEstimatedDuration(parseInt(e.target.value, 10))}
+              disabled={submitting}
+            >
+              <option value={15}>15 min</option>
+              <option value={30}>30 min</option>
+              <option value={45}>45 min</option>
+              <option value={60}>1 hour</option>
+              <option value={90}>1.5 hours</option>
+              <option value={120}>2 hours</option>
+            </select>
+          </FormField>
         </div>
 
-        <form onSubmit={handleSubmit}>
-          <div className="modal-body">
-            {error && (
-              <div style={{ padding: '8px 12px', background: '#FEF2F2', border: '1px solid #FECACA', borderRadius: '8px', color: '#DC2626', fontSize: '0.8125rem' }}>
-                {error}
-              </div>
-            )}
+        <div className="lfm-row-2">
+          <FormField label="Time Block" htmlFor="task-block" optional>
+            <select
+              id="task-block"
+              className="lfm-select"
+              value={timeBlock}
+              onChange={(e) => setTimeBlock(e.target.value as TimeBlock | '')}
+              disabled={submitting}
+            >
+              <option value="">Anytime</option>
+              <option value="morning">Morning</option>
+              <option value="afternoon">Afternoon</option>
+              <option value="evening">Evening</option>
+            </select>
+          </FormField>
 
-            <div className="form-group">
-              <label className="form-label">
-                Task Title *
-              </label>
+          <FormField label="Start Time" htmlFor="task-time" optional>
+            <div className="lfm-input-with-icon">
+              <span className="lfm-prefix-icon">
+                <Clock size={14} />
+              </span>
               <input
-                type="text"
-                className="form-input"
-                placeholder="e.g. Build CRUD endpoints with SQLAlchemy"
-                value={title}
-                onChange={(e) => {
-                  setTitle(e.target.value);
-                  if (error) setError('');
-                }}
-                autoFocus
+                id="task-time"
+                type="time"
+                className="lfm-input"
+                value={dueTime}
+                onChange={(e) => setDueTime(e.target.value)}
+                disabled={submitting}
               />
             </div>
+          </FormField>
+        </div>
 
-            <div className="form-group">
-              <label className="form-label">
-                Description / Notes
-              </label>
-              <textarea
-                className="form-textarea"
-                placeholder="Add relevant notes, LeetCode link, or checklist..."
-                rows={2}
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-              />
-            </div>
-
-            <div className="form-row-2">
-              <div className="form-group">
-                <label className="form-label">Priority</label>
-                <select
-                  className="form-select"
-                  value={priority}
-                  onChange={(e) => setPriority(e.target.value as PriorityLevel)}
-                >
-                  <option value="low">Low Priority</option>
-                  <option value="medium">Medium Priority</option>
-                  <option value="high">High Priority</option>
-                </select>
-              </div>
-
-              <div className="form-group">
-                <label className="form-label">Estimated Duration</label>
-                <select
-                  className="form-select"
-                  value={estimatedDuration}
-                  onChange={(e) => setEstimatedDuration(parseInt(e.target.value, 10))}
-                >
-                  <option value={15}>15 min</option>
-                  <option value={30}>30 min</option>
-                  <option value={45}>45 min</option>
-                  <option value={60}>60 min (1 hr)</option>
-                  <option value={90}>90 min (1.5 hr)</option>
-                  <option value={120}>120 min (2 hr)</option>
-                </select>
-              </div>
-            </div>
-
-            <div className="form-row-2">
-              <div className="form-group">
-                <label className="form-label">Due Date</label>
-                <input
-                  type="date"
-                  className="form-input"
-                  value={dueDate}
-                  onChange={(e) => setDueDate(e.target.value)}
-                />
-              </div>
-
-              <div className="form-group">
-                <label className="form-label">Scheduled Time</label>
-                <input
-                  type="time"
-                  className="form-input"
-                  value={dueTime}
-                  onChange={(e) => setDueTime(e.target.value)}
-                />
-              </div>
-            </div>
-
-            {/* Goal and Milestone selector */}
-            <div className="form-row-2">
-              <div className="form-group">
-                <label className="form-label">Align with Goal (Optional)</label>
-                <select
-                  className="form-select"
-                  value={goalId || ''}
-                  onChange={(e) => {
-                    const val = e.target.value;
-                    setGoalId(val ? parseInt(val, 10) : null);
-                  }}
-                >
-                  <option value="">No Linked Goal</option>
-                  {availableGoals.map((g) => (
-                    <option key={g.id} value={g.id}>
-                      🎯 {g.title} ({g.category})
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="form-group">
-                <label className="form-label">Milestone (Optional)</label>
-                <select
-                  className="form-select"
-                  disabled={!goalId || availableMilestones.length === 0}
-                  value={milestoneId || ''}
-                  onChange={(e) => {
-                    const val = e.target.value;
-                    setMilestoneId(val ? parseInt(val, 10) : null);
-                  }}
-                >
-                  <option value="">
-                    {!goalId
-                      ? 'Select Goal First'
-                      : availableMilestones.length === 0
-                      ? 'No milestones in goal'
-                      : 'General / No Milestone'}
-                  </option>
-                  {availableMilestones.map((m) => (
-                    <option key={m.id} value={m.id}>
-                      🏁 {m.title}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
+        <FormField label="Link to Goal / Tracker" htmlFor="task-goal" optional>
+          <div className="lfm-input-with-icon">
+            <span className="lfm-prefix-icon" style={{ color: '#F25C2A' }}>
+              <Target size={14} />
+            </span>
+            <select
+              id="task-goal"
+              className="lfm-select"
+              value={goalId || ''}
+              onChange={(e) => {
+                const val = e.target.value;
+                setGoalId(val ? parseInt(val, 10) : null);
+              }}
+              disabled={submitting}
+            >
+              <option value="">Standalone {isEventMode ? 'event' : 'task'}</option>
+              {availableGoals.map((g) => (
+                <option key={g.id} value={g.id}>
+                  {g.category}: {g.title}
+                </option>
+              ))}
+            </select>
           </div>
+        </FormField>
 
-          <div className="modal-footer">
-            <button type="button" className="btn-secondary" onClick={onClose}>
-              Cancel
-            </button>
-            <button type="submit" className="btn-primary">
-              {taskToEdit ? 'Save Changes' : 'Create Task'}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
+        <FormFooter
+          onCancel={onClose}
+          primaryLabel={primaryLabel}
+          submitting={submitting}
+        />
+      </form>
+    </LifeOSFormModal>
   );
 };

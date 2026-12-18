@@ -1,46 +1,77 @@
-import React, { useState, useEffect } from 'react';
-import type { GoalDetail, GoalMilestone, MilestoneStatus } from '../types/goal';
-import type { Task } from '../types/task';
-import { fetchGoals, fetchGoalDetail, createGoal, updateMilestone } from '../api/goals';
+import React, { useEffect, useMemo, useState } from 'react';
+import type { Goal, GoalCreatePayload, GoalDetail, GoalMilestone, GoalStatus } from '../types/goal';
 import {
-  Target,
-  Plus,
+  createGoal,
+  createMilestone,
+  deleteGoal,
+  deleteMilestone,
+  fetchGoalDetail,
+  fetchGoals,
+  updateGoal,
+  updateMilestone,
+} from '../api/goals';
+import { AddGoalModal } from '../components/dashboard/AddGoalModal';
+import { MilestoneList } from '../components/dashboard/MilestoneList';
+import { formatShortDate } from '../utils/date';
+import {
+  ArrowRight,
+  Calendar,
   CheckCircle2,
-  Circle,
-  ChevronDown,
-  ChevronUp,
-  CheckSquare,
+  Code2,
+  Edit3,
+  Plus,
+  RefreshCw,
+  Target,
+  Trash2,
+  Trophy,
 } from 'lucide-react';
 
 interface GoalsViewProps {
-  tasks?: Task[];
   showToast: (text: string, type?: 'success' | 'info') => void;
+  onGoalsChanged?: () => Promise<void>;
 }
 
-export const GoalsView: React.FC<GoalsViewProps> = ({ tasks = [], showToast }) => {
-  const [goals, setGoals] = useState<GoalDetail[]>([]);
-  const [expandedGoalId, setExpandedGoalId] = useState<number | null>(null);
+export const GoalsView: React.FC<GoalsViewProps> = ({ showToast, onGoalsChanged }) => {
+  const [goals, setGoals] = useState<Goal[]>([]);
+  const [goalDetails, setGoalDetails] = useState<Record<number, GoalDetail>>({});
+  const [loading, setLoading] = useState<boolean>(true);
+  const [error, setError] = useState<string | null>(null);
+  const [statusFilter, setStatusFilter] = useState<string>('all');
+  const [categoryFilter, setCategoryFilter] = useState<string>('All');
+  const [selectedGoalId, setSelectedGoalId] = useState<number | null>(null);
   const [isModalOpen, setIsModalOpen] = useState<boolean>(false);
-  const [newTitle, setNewTitle] = useState('');
-  const [newCategory, setNewCategory] = useState('Career');
-  const [newTargetDate, setNewTargetDate] = useState('');
+  const [editingGoal, setEditingGoal] = useState<GoalDetail | null>(null);
 
   const loadGoals = async () => {
+    setLoading(true);
+    setError(null);
     try {
-      const basicGoals = await fetchGoals();
-      const fullGoals = await Promise.all(
-        basicGoals.map((g) => fetchGoalDetail(g.id).catch(() => ({
-          ...g,
-          milestones: [] as GoalMilestone[],
-          tasks: [],
-        })))
+      const data = await fetchGoals();
+      setGoals(data);
+
+      const detailPairs = await Promise.all(
+        data.map(async (g) => {
+          try {
+            const detail = await fetchGoalDetail(g.id);
+            return [g.id, detail] as const;
+          } catch {
+            return null;
+          }
+        }),
       );
-      setGoals(fullGoals);
-      if (fullGoals.length > 0 && expandedGoalId === null) {
-        setExpandedGoalId(fullGoals[0].id);
+      const detailsMap: Record<number, GoalDetail> = {};
+      for (const pair of detailPairs) {
+        if (pair) detailsMap[pair[0]] = pair[1];
       }
-    } catch (e) {
-      console.error(e);
+      setGoalDetails(detailsMap);
+      setSelectedGoalId((prev) =>
+        prev && data.some((g) => g.id === prev) ? prev : data[0]?.id ?? null,
+      );
+    } catch (err) {
+      console.error('Error fetching goals:', err);
+      setError('Unable to load goals from backend engine.');
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -48,337 +79,429 @@ export const GoalsView: React.FC<GoalsViewProps> = ({ tasks = [], showToast }) =
     loadGoals();
   }, []);
 
+  const syncAfterChange = async () => {
+    await loadGoals();
+    if (onGoalsChanged) await onGoalsChanged();
+  };
+
+  const handleCreateOrUpdateGoal = async (payload: GoalCreatePayload, editingId?: number) => {
+    if (editingId) {
+      await updateGoal(editingId, payload);
+      showToast('Goal updated successfully');
+    } else {
+      const created = await createGoal(payload);
+      setSelectedGoalId(created.id);
+      showToast('New goal created');
+    }
+    await syncAfterChange();
+  };
+
+  const handleUpdateStatus = async (goalId: number, status: GoalStatus) => {
+    try {
+      await updateGoal(goalId, { status });
+      showToast(`Goal status changed to ${status}`);
+      await syncAfterChange();
+    } catch {
+      showToast('Failed to update goal status', 'info');
+    }
+  };
+
+  const handleDeleteGoal = async (goalId: number) => {
+    try {
+      await deleteGoal(goalId);
+      setGoals((prev) => prev.filter((g) => g.id !== goalId));
+      showToast('Goal deleted', 'info');
+      await syncAfterChange();
+    } catch {
+      showToast('Failed to delete goal', 'info');
+    }
+  };
+
   const handleToggleMilestone = async (milestone: GoalMilestone) => {
     try {
-      const nextCompleted = !milestone.completed;
-      const nextStatus: MilestoneStatus = nextCompleted ? 'COMPLETED' : 'IN_PROGRESS';
-      await updateMilestone(milestone.id, { completed: nextCompleted, status: nextStatus });
-      showToast('Milestone status updated!', 'success');
-      loadGoals();
-    } catch (e) {
+      await updateMilestone(milestone.id, { completed: !milestone.completed });
+      showToast(milestone.completed ? 'Milestone reopened' : 'Milestone completed');
+      await syncAfterChange();
+    } catch {
       showToast('Failed to update milestone', 'info');
     }
   };
 
-  const handleUpdateMilestoneStatus = async (milestone: GoalMilestone, status: MilestoneStatus) => {
+  const handleAddMilestone = async (goalId: number, title: string) => {
     try {
-      const completed = status === 'COMPLETED';
-      await updateMilestone(milestone.id, { status, completed });
-      showToast(`Milestone marked as ${status}`, 'success');
-      loadGoals();
-    } catch (e) {
-      showToast('Failed to update milestone status', 'info');
+      await createMilestone(goalId, { title });
+      showToast('New milestone added');
+      await syncAfterChange();
+    } catch {
+      showToast('Failed to add milestone', 'info');
     }
   };
 
-  const handleCreateGoal = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newTitle.trim()) return;
+  const handleDeleteMilestone = async (milestoneId: number) => {
     try {
-      await createGoal({
-        title: newTitle,
-        category: newCategory,
-        target_date: newTargetDate || undefined,
-      });
-      showToast('Goal created successfully!', 'success');
-      setIsModalOpen(false);
-      setNewTitle('');
-      loadGoals();
-    } catch (e) {
-      showToast('Error creating goal', 'info');
+      await deleteMilestone(milestoneId);
+      showToast('Milestone removed', 'info');
+      await syncAfterChange();
+    } catch {
+      showToast('Failed to delete milestone', 'info');
     }
   };
 
-  const todayStr = new Date().toISOString().split('T')[0];
+  const categories = useMemo(
+    () => ['All', ...Array.from(new Set(goals.map((g) => g.category).filter(Boolean)))],
+    [goals],
+  );
+
+  const filteredGoals = useMemo(
+    () =>
+      goals.filter((g) => {
+        if (statusFilter !== 'all' && g.status !== statusFilter) return false;
+        if (categoryFilter !== 'All' && g.category !== categoryFilter) return false;
+        return true;
+      }),
+    [goals, statusFilter, categoryFilter],
+  );
+
+  const activeGoals = goals.filter((g) => g.status === 'active');
+  const completedGoals = goals.filter((g) => g.status === 'completed');
+  const avgProgress =
+    goals.length > 0
+      ? Math.round(goals.reduce((s, g) => s + (g.progress_percentage || 0), 0) / goals.length)
+      : 0;
+  const nextTarget = activeGoals
+    .filter((g) => g.target_date)
+    .sort((a, b) => (a.target_date || '').localeCompare(b.target_date || ''))[0];
+
+  const selectedGoal =
+    filteredGoals.find((g) => g.id === selectedGoalId) || filteredGoals[0] || null;
+  const selectedDetail = selectedGoal
+    ? goalDetails[selectedGoal.id] || { ...selectedGoal, milestones: [], tasks: [] }
+    : null;
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
-      {/* Header Card */}
-      <div className="bento-card" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-        <div>
-          <h2 style={{ fontFamily: 'var(--font-family-display)', fontSize: '1.5rem', fontWeight: 800, color: '#0F172A' }}>
-            Goals & Strategic Milestones
-          </h2>
-          <p style={{ fontSize: '0.875rem', color: '#64748B', marginTop: '4px' }}>
-            Goal → Milestones → Tasks. True progress derived from completed milestones and execution.
+    <div className="cc-page">
+      <div className="cc-page-header">
+        <div className="cc-page-title-block">
+          <h1 className="cc-page-title">Goals &amp; Milestones</h1>
+          <p className="cc-page-subtitle">
+            Connect long-term ambitions to actionable milestones and linked planner tasks.
           </p>
         </div>
+
         <button
           type="button"
-          className="btn-primary"
-          style={{ display: 'flex', alignItems: 'center', gap: '6px' }}
-          onClick={() => setIsModalOpen(true)}
+          className="cc-btn-primary"
+          onClick={() => {
+            setEditingGoal(null);
+            setIsModalOpen(true);
+          }}
         >
-          <Plus size={16} />
-          <span>New Goal</span>
+          <Plus size={15} /> <span>Create Goal</span> <ArrowRight size={14} />
         </button>
       </div>
 
-      {/* Goal Cards Hierarchy List */}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-        {goals.map((goal) => {
-          const isExpanded = expandedGoalId === goal.id;
-          const milestones = goal.milestones || [];
-          const goalTasks = tasks.filter((t) => t.goal_id === goal.id);
-          const todayGoalTasks = goalTasks.filter((t) => t.due_date === todayStr);
-          const todayCompletedGoalTasks = todayGoalTasks.filter((t) => t.completed);
-
-          const completedMilestones = milestones.filter((m) => m.completed || m.status === 'COMPLETED');
-          const inProgressMilestones = milestones.filter((m) => m.status === 'IN_PROGRESS' && !m.completed);
-          const currentMilestone = inProgressMilestones[0] || milestones.find((m) => !m.completed);
-          const nextMilestone = milestones.filter((m) => !m.completed && m.id !== currentMilestone?.id)[0];
-
-          // Derived Progress Calculation (Tasks contribute to Milestones, Milestones determine Goal progress)
-          let progress = 0;
-          if (milestones.length > 0) {
-            const milestoneScores = milestones.map((m) => {
-              if (m.completed || m.status === 'COMPLETED') return 1.0;
-              const msTasks = goalTasks.filter((t) => t.milestone_id === m.id);
-              if (msTasks.length > 0) {
-                return msTasks.filter((t) => t.completed).length / msTasks.length;
-              }
-              return 0.0;
-            });
-            progress = Math.round((milestoneScores.reduce((a, b) => a + b, 0) / milestones.length) * 100);
-          } else if (goalTasks.length > 0) {
-            progress = Math.round((goalTasks.filter((t) => t.completed).length / goalTasks.length) * 100);
-          } else {
-            progress = Math.round(goal.progress_percentage || 0);
-          }
-
-          return (
-            <div key={goal.id} className="bento-card" style={{ padding: '24px' }}>
-              {/* Goal Card Header */}
-              <div
-                style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', cursor: 'pointer' }}
-                onClick={() => setExpandedGoalId(isExpanded ? null : goal.id)}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
-                  <div className="goal-icon-badge badge-code" style={{ width: 44, height: 44 }}>
-                    <Target size={22} />
-                  </div>
-                  <div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                      <h3 style={{ fontSize: '1.125rem', fontWeight: 700, color: '#0F172A' }}>{goal.title}</h3>
-                      <span className="recovery-badge" style={{ fontSize: '0.6875rem' }}>{goal.category}</span>
-                    </div>
-                    <p style={{ fontSize: '0.8125rem', color: '#64748B', marginTop: '2px' }}>
-                      {goal.description || 'Step-by-step milestone execution.'}
-                    </p>
-                  </div>
-                </div>
-
-                <div style={{ display: 'flex', alignItems: 'center', gap: '20px' }}>
-                  <div style={{ textAlign: 'right' }}>
-                    <div style={{ fontSize: '0.9375rem', fontWeight: 800, color: '#0F172A' }}>
-                      {progress}%
-                    </div>
-                    <div style={{ fontSize: '0.75rem', color: '#64748B' }}>
-                      {completedMilestones.length} / {milestones.length} milestones
-                    </div>
-                  </div>
-                  <div style={{ width: 100 }}>
-                    <div className="summary-progress-track">
-                      <div className="summary-progress-bar bar-emerald" style={{ width: `${progress}%` }} />
-                    </div>
-                  </div>
-                  {isExpanded ? <ChevronUp size={20} color="#64748B" /> : <ChevronDown size={20} color="#64748B" />}
-                </div>
-              </div>
-
-              {/* Milestones & Tasks Hierarchy Breakdown */}
-              {isExpanded && (
-                <div style={{ marginTop: '24px', paddingTop: '20px', borderTop: '1px solid #E2E8F0' }}>
-                  {/* Status Strip: Current & Next Milestone */}
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '12px', marginBottom: '18px' }}>
-                    <div style={{ background: '#F8FAFC', padding: '10px 14px', borderRadius: '10px', border: '1px solid #E2E8F0' }}>
-                      <span style={{ fontSize: '0.6875rem', fontWeight: 700, color: '#64748B' }}>CURRENT MILESTONE</span>
-                      <div style={{ fontSize: '0.875rem', fontWeight: 700, color: '#4F46E5', marginTop: '2px' }}>
-                        {currentMilestone ? currentMilestone.title : 'All Milestones Complete 🎉'}
-                      </div>
-                    </div>
-                    <div style={{ background: '#F8FAFC', padding: '10px 14px', borderRadius: '10px', border: '1px solid #E2E8F0' }}>
-                      <span style={{ fontSize: '0.6875rem', fontWeight: 700, color: '#64748B' }}>NEXT MILESTONE</span>
-                      <div style={{ fontSize: '0.875rem', fontWeight: 600, color: '#334155', marginTop: '2px' }}>
-                        {nextMilestone ? nextMilestone.title : '—'}
-                      </div>
-                    </div>
-                    <div style={{ background: '#F8FAFC', padding: '10px 14px', borderRadius: '10px', border: '1px solid #E2E8F0' }}>
-                      <span style={{ fontSize: '0.6875rem', fontWeight: 700, color: '#64748B' }}>TODAY’S CONTRIBUTION</span>
-                      <div style={{ fontSize: '0.875rem', fontWeight: 700, color: '#059669', marginTop: '2px' }}>
-                        {todayCompletedGoalTasks.length} / {todayGoalTasks.length} tasks completed
-                      </div>
-                    </div>
-                  </div>
-
-                  <h4 style={{ fontSize: '0.8125rem', fontWeight: 700, color: '#475569', marginBottom: '10px', textTransform: 'uppercase' }}>
-                    Milestones
-                  </h4>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                    {milestones.length === 0 ? (
-                      <p style={{ fontSize: '0.8125rem', color: '#94A3B8' }}>No milestones created yet.</p>
-                    ) : (
-                      milestones.map((m, idx) => {
-                        const mStatus = m.status || (m.completed ? 'COMPLETED' : 'NOT_STARTED');
-                        return (
-                          <div
-                            key={m.id}
-                            style={{
-                              display: 'flex',
-                              alignItems: 'center',
-                              justifyContent: 'space-between',
-                              padding: '10px 14px',
-                              borderRadius: '10px',
-                              background: mStatus === 'COMPLETED' ? '#ECFDF5' : mStatus === 'BLOCKED' ? '#FEF2F2' : '#F8FAFC',
-                              border: '1px solid',
-                              borderColor: mStatus === 'COMPLETED' ? '#A7F3D0' : mStatus === 'BLOCKED' ? '#FECACA' : '#E2E8F0',
-                            }}
-                          >
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                              <button
-                                type="button"
-                                onClick={() => handleToggleMilestone(m)}
-                                style={{ color: m.completed ? '#10B981' : '#94A3B8', display: 'flex' }}
-                              >
-                                {m.completed ? <CheckCircle2 size={18} fill="#10B981" color="#ffffff" /> : <Circle size={18} />}
-                              </button>
-                              <span
-                                style={{
-                                  fontSize: '0.875rem',
-                                  fontWeight: 600,
-                                  color: m.completed ? '#047857' : '#0F172A',
-                                  textDecoration: m.completed ? 'line-through' : 'none',
-                                }}
-                              >
-                                {idx + 1}. {m.title}
-                              </span>
-                            </div>
-
-                            {/* Milestone Status Selector */}
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                              <select
-                                style={{
-                                  fontSize: '0.6875rem',
-                                  fontWeight: 700,
-                                  padding: '3px 8px',
-                                  borderRadius: '6px',
-                                  border: '1px solid #E2E8F0',
-                                  background: '#ffffff',
-                                  color:
-                                    mStatus === 'COMPLETED'
-                                      ? '#047857'
-                                      : mStatus === 'IN_PROGRESS'
-                                      ? '#4F46E5'
-                                      : mStatus === 'BLOCKED'
-                                      ? '#DC2626'
-                                      : '#64748B',
-                                }}
-                                value={mStatus}
-                                onChange={(e) => handleUpdateMilestoneStatus(m, e.target.value as MilestoneStatus)}
-                              >
-                                <option value="NOT_STARTED">NOT_STARTED</option>
-                                <option value="IN_PROGRESS">IN_PROGRESS</option>
-                                <option value="COMPLETED">COMPLETED</option>
-                                <option value="BLOCKED">BLOCKED</option>
-                              </select>
-                            </div>
-                          </div>
-                        );
-                      })
-                    )}
-                  </div>
-
-                  {/* Linked Contributing Tasks */}
-                  {goalTasks.length > 0 && (
-                    <div style={{ marginTop: '18px' }}>
-                      <h4 style={{ fontSize: '0.8125rem', fontWeight: 700, color: '#475569', marginBottom: '8px', textTransform: 'uppercase' }}>
-                        Contributing Tasks ({goalTasks.length})
-                      </h4>
-                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
-                        {goalTasks.map((t) => (
-                          <div
-                            key={t.id}
-                            style={{
-                              display: 'flex',
-                              alignItems: 'center',
-                              gap: '6px',
-                              padding: '5px 10px',
-                              background: '#ffffff',
-                              border: '1px solid #E2E8F0',
-                              borderRadius: '8px',
-                              fontSize: '0.75rem',
-                              color: t.completed ? '#64748B' : '#0F172A',
-                              textDecoration: t.completed ? 'line-through' : 'none',
-                            }}
-                          >
-                            <CheckSquare size={13} color={t.completed ? '#10B981' : '#6366F1'} />
-                            <span>{t.title}</span>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
-          );
-        })}
-      </div>
-
-      {/* Add Goal Modal */}
-      {isModalOpen && (
-        <div className="modal-overlay">
-          <div className="modal-card">
-            <div className="modal-header">
-              <h3 className="modal-title">Create New Goal</h3>
-              <button type="button" className="modal-close-btn" onClick={() => setIsModalOpen(false)}>✕</button>
-            </div>
-            <form onSubmit={handleCreateGoal}>
-              <div className="modal-body">
-                <div className="form-group">
-                  <label className="form-label">Goal Title</label>
-                  <input
-                    type="text"
-                    className="form-input"
-                    placeholder="e.g. Master Low-Level System Design"
-                    value={newTitle}
-                    onChange={(e) => setNewTitle(e.target.value)}
-                    required
-                  />
-                </div>
-                <div className="form-row-2">
-                  <div className="form-group">
-                    <label className="form-label">Category</label>
-                    <select
-                      className="form-select"
-                      value={newCategory}
-                      onChange={(e) => setNewCategory(e.target.value)}
-                    >
-                      <option value="Career">Career</option>
-                      <option value="Projects">Projects</option>
-                      <option value="Academics">Academics</option>
-                      <option value="Health">Health</option>
-                    </select>
-                  </div>
-                  <div className="form-group">
-                    <label className="form-label">Target Date</label>
-                    <input
-                      type="date"
-                      className="form-input"
-                      value={newTargetDate}
-                      onChange={(e) => setNewTargetDate(e.target.value)}
-                    />
-                  </div>
-                </div>
-              </div>
-              <div className="modal-footer">
-                <button type="button" className="btn-secondary" onClick={() => setIsModalOpen(false)}>Cancel</button>
-                <button type="submit" className="btn-primary">Create Goal</button>
-              </div>
-            </form>
+      {/* 4 Real Pastel KPI Cards */}
+      <div className="cc-kpi-row">
+        <div className="cc-kpi-card is-lavender">
+          <div className="cc-kpi-icon is-lavender"><Target size={19} /></div>
+          <div className="cc-kpi-text">
+            <div className="cc-kpi-value">{activeGoals.length}</div>
+            <div className="cc-kpi-label">Active Goals</div>
+            <div className="cc-kpi-delta is-purple">{goals.length} total created</div>
           </div>
         </div>
+
+        <div className="cc-kpi-card is-green">
+          <div className="cc-kpi-icon is-green"><Trophy size={19} /></div>
+          <div className="cc-kpi-text">
+            <div className="cc-kpi-value">{completedGoals.length}</div>
+            <div className="cc-kpi-label">Completed</div>
+            <div className="cc-kpi-delta is-positive">Achieved goals</div>
+          </div>
+        </div>
+
+        <div className="cc-kpi-card is-pink">
+          <div className="cc-kpi-icon is-pink"><CheckCircle2 size={19} /></div>
+          <div className="cc-kpi-text">
+            <div className="cc-kpi-value">{avgProgress}%</div>
+            <div className="cc-kpi-label">Avg Progress</div>
+            <div className="cc-kpi-delta">Across all goals</div>
+          </div>
+        </div>
+
+        <div className="cc-kpi-card is-peach">
+          <div className="cc-kpi-icon is-peach"><Calendar size={19} /></div>
+          <div className="cc-kpi-text">
+            <div className="cc-kpi-value">
+              {nextTarget?.target_date ? formatShortDate(nextTarget.target_date) : '—'}
+            </div>
+            <div className="cc-kpi-label">Next Target Date</div>
+            <div className="cc-kpi-delta is-positive">
+              {nextTarget ? nextTarget.title : 'Set a target date'}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Filter Bar */}
+      <div className="cc-toolbar-card">
+        <div className="cc-chip-row">
+          {[
+            { id: 'all', label: `All (${goals.length})` },
+            { id: 'active', label: `Active (${activeGoals.length})` },
+            { id: 'completed', label: `Completed (${completedGoals.length})` },
+            { id: 'archived', label: `Archived (${goals.filter((g) => g.status === 'archived').length})` },
+          ].map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              className={`cc-chip ${statusFilter === tab.id ? 'active' : ''}`}
+              onClick={() => setStatusFilter(tab.id)}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+
+        {categories.length > 1 && (
+          <div className="cc-chip-row">
+            {categories.map((c) => (
+              <button
+                key={c}
+                type="button"
+                className={`cc-chip ${categoryFilter === c ? 'active' : ''}`}
+                onClick={() => setCategoryFilter(c)}
+              >
+                {c}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {loading && (
+        <div className="view-loading-state">
+          <div className="loading-spinner" />
+          <span>Loading goals &amp; milestones...</span>
+        </div>
       )}
+
+      {!loading && error && (
+        <div className="view-error-state">
+          <p>{error}</p>
+          <button type="button" className="cc-btn-secondary" onClick={loadGoals}>
+            <RefreshCw size={14} /> Retry
+          </button>
+        </div>
+      )}
+
+      {!loading && !error && filteredGoals.length === 0 && (
+        <div className="cc-habit-empty-card" style={{ padding: '40px 24px' }}>
+          <span
+            style={{
+              width: 48,
+              height: 48,
+              borderRadius: '50%',
+              background: '#EFE7FE',
+              color: '#F25C2A',
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <Target size={24} />
+          </span>
+          <h3 style={{ margin: 0, fontSize: 17, color: '#141416' }}>No goals found</h3>
+          <p style={{ margin: 0, fontSize: 13.5, maxWidth: 420 }}>
+            Define key ambitions (like completing DSA, shipping a project, or building fitness) and break them into milestones.
+          </p>
+          <button
+            type="button"
+            className="cc-btn-primary"
+            onClick={() => {
+              setEditingGoal(null);
+              setIsModalOpen(true);
+            }}
+          >
+            <Plus size={15} /> Create First Goal <ArrowRight size={14} />
+          </button>
+        </div>
+      )}
+
+      {!loading && !error && filteredGoals.length > 0 && selectedDetail && (
+        <div className="cc-split-2col">
+          {/* Left Goal Cards */}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            {filteredGoals.map((goal, idx) => {
+              const detail = goalDetails[goal.id] || { ...goal, milestones: [], tasks: [] };
+              const pct = Math.round(detail.progress_percentage || 0);
+              const nextMilestone = detail.milestones.find((m) => !m.completed);
+              const isSelected = selectedDetail.id === goal.id;
+
+              return (
+                <article
+                  key={goal.id}
+                  className="cc-card"
+                  style={{
+                    padding: '15px 18px',
+                    cursor: 'pointer',
+                    border: isSelected ? '1.5px solid #9C80F7' : undefined,
+                    boxShadow: isSelected ? '0 8px 24px rgba(140, 107, 244, 0.16)' : undefined,
+                  }}
+                  onClick={() => setSelectedGoalId(goal.id)}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 11, minWidth: 0 }}>
+                      <span className={`cc-goal-thumb ${idx % 2 === 0 ? 'is-code' : 'is-fit'}`}>
+                        <Code2 size={16} />
+                      </span>
+                      <div style={{ minWidth: 0 }}>
+                        <div style={{ fontSize: 15, fontWeight: 750, color: '#141416' }}>{goal.title}</div>
+                        <div style={{ fontSize: 12, color: '#71717A' }}>
+                          {goal.target_date ? `Target: ${formatShortDate(goal.target_date)}` : 'No target date'}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                      <span className="cc-pill is-study">{goal.category}</span>
+                      {goal.status === 'completed' && <span className="cc-pill is-projects">Done ✓</span>}
+                      <button
+                        type="button"
+                        className="task-action-btn"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setEditingGoal(detail);
+                          setIsModalOpen(true);
+                        }}
+                        aria-label={`Edit ${goal.title}`}
+                      >
+                        <Edit3 size={13} />
+                      </button>
+                      <button
+                        type="button"
+                        className="task-action-btn task-action-delete"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleDeleteGoal(goal.id);
+                        }}
+                        aria-label={`Delete ${goal.title}`}
+                      >
+                        <Trash2 size={13} />
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="cc-goal-bar-wrap" style={{ marginTop: 12 }}>
+                    <div className="cc-goal-bar-track" style={{ height: 8 }}>
+                      <div
+                        className={`cc-goal-bar-fill ${pct >= 70 ? 'is-green' : 'is-purple'}`}
+                        style={{ width: `${pct}%` }}
+                      />
+                    </div>
+                    <span className="cc-goal-pct">{pct}%</span>
+                  </div>
+
+                  {(nextMilestone || goal.description) && (
+                    <div style={{ marginTop: 9, fontSize: 12, color: '#5D5472' }}>
+                      <strong style={{ color: '#EA580C' }}>
+                        {nextMilestone ? 'Next Milestone:' : 'Focus:'}
+                      </strong>{' '}
+                      {nextMilestone ? nextMilestone.title : goal.description}
+                    </div>
+                  )}
+                </article>
+              );
+            })}
+          </div>
+
+          {/* Right Selected Goal Detail + Real Interactive MilestoneList */}
+          <article className="cc-card" style={{ gap: 14 }}>
+            <div className="cc-card-head" style={{ marginBottom: 0 }}>
+              <div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 6 }}>
+                  <span className="cc-pill is-study">{selectedDetail.category}</span>
+                  <select
+                    className="cc-range-select"
+                    value={selectedDetail.status}
+                    onChange={(e) => handleUpdateStatus(selectedDetail.id, e.target.value as GoalStatus)}
+                    aria-label="Goal status"
+                  >
+                    <option value="active">Active</option>
+                    <option value="completed">Completed</option>
+                    <option value="archived">Archived</option>
+                  </select>
+                </div>
+                <h2 className="cc-card-title" style={{ fontSize: 18 }}>{selectedDetail.title}</h2>
+                <div style={{ fontSize: 12, color: '#71717A', marginTop: 2 }}>
+                  {selectedDetail.target_date
+                    ? `Target Date: ${formatShortDate(selectedDetail.target_date)}`
+                    : 'Ongoing goal'}
+                </div>
+              </div>
+              <span style={{ fontSize: 22, fontWeight: 800, color: '#EA580C' }}>
+                {Math.round(selectedDetail.progress_percentage || 0)}%
+              </span>
+            </div>
+
+            {selectedDetail.description && (
+              <p style={{ margin: 0, fontSize: 13, color: '#5D5472', lineHeight: 1.45 }}>
+                {selectedDetail.description}
+              </p>
+            )}
+
+            <div className="cc-goal-bar-track" style={{ height: 9 }}>
+              <div
+                className="cc-goal-bar-fill is-purple"
+                style={{ width: `${Math.round(selectedDetail.progress_percentage || 0)}%` }}
+              />
+            </div>
+
+            <MilestoneList
+              goalId={selectedDetail.id}
+              milestones={selectedDetail.milestones}
+              onToggleMilestone={handleToggleMilestone}
+              onAddMilestone={handleAddMilestone}
+              onDeleteMilestone={handleDeleteMilestone}
+            />
+
+            {selectedDetail.tasks.length > 0 && (
+              <div>
+                <div style={{ fontSize: 13, fontWeight: 750, color: '#2B243B', marginBottom: 6 }}>
+                  Linked Planner Tasks ({selectedDetail.tasks.length})
+                </div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                  {selectedDetail.tasks.map((t) => (
+                    <div
+                      key={t.id}
+                      className="lfm-meta-card"
+                      style={{
+                        fontSize: 12.5,
+                        fontWeight: 650,
+                        color: t.completed ? '#8B8498' : '#3E3552',
+                        textDecoration: t.completed ? 'line-through' : 'none',
+                      }}
+                    >
+                      • {t.title}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </article>
+        </div>
+      )}
+
+      <AddGoalModal
+        isOpen={isModalOpen}
+        onClose={() => {
+          setIsModalOpen(false);
+          setEditingGoal(null);
+        }}
+        onSubmit={handleCreateOrUpdateGoal}
+        goalToEdit={editingGoal}
+        mode="goal"
+      />
     </div>
   );
 };

@@ -1,0 +1,30 @@
+/* hero-37 — LifeOS floating 3D objects */
+
+@theme {
+  --font-covered: "Covered By Your Grace", cursive;
+}
+
+@keyframes lifeos-float-3d {
+  0%,
+  100% {
+    transform: translate3d(0, 0px, 0) rotateZ(0deg);
+  }
+  50% {
+    transform: translate3d(0, -10px, 0) rotateZ(1.4deg);
+  }
+}
+
+.lifeos-float-bob {
+  animation: lifeos-float-3d var(--float-dur, 5.4s) ease-in-out var(--float-delay, 0s) infinite;
+  will-change: transform;
+}
+
+.lifeos-float-bob.is-paused {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lifeos-float-bob {
+    animation: none;
+  }
+}

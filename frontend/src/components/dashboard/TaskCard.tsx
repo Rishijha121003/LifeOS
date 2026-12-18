@@ -1,9 +1,22 @@
 import React from 'react';
 import type { Task } from '../../types/task';
-import { CheckCircle2, Circle, Clock, Trash2, Edit3, RotateCcw } from 'lucide-react';
+import type { GoalDetail } from '../../types/goal';
+import { formatDuration, formatTime12h } from '../../utils/date';
+import {
+  Calendar,
+  CheckCircle2,
+  Circle,
+  Clock,
+  Edit3,
+  Repeat,
+  RotateCcw,
+  Target,
+  Trash2,
+} from 'lucide-react';
 
 interface TaskCardProps {
   task: Task;
+  goalsById?: Record<number, GoalDetail>;
   onToggleComplete: (task: Task) => void;
   onEdit?: (task: Task) => void;
   onDelete: (taskId: number) => void;
@@ -11,6 +24,7 @@ interface TaskCardProps {
 
 export const TaskCard: React.FC<TaskCardProps> = ({
   task,
+  goalsById,
   onToggleComplete,
   onEdit,
   onDelete,
@@ -26,20 +40,12 @@ export const TaskCard: React.FC<TaskCardProps> = ({
     }
   };
 
-  const formatDueTime = (timeStr?: string | null) => {
-    if (!timeStr) return null;
-    const parts = timeStr.split(':');
-    if (parts.length < 2) return timeStr;
-    const hours = parseInt(parts[0], 10);
-    const mins = parts[1];
-    const ampm = hours >= 12 ? 'PM' : 'AM';
-    const formattedHours = hours % 12 || 12;
-    return `${formattedHours}:${mins} ${ampm}`;
-  };
+  const priorityLabel =
+    task.priority === 'high' ? 'High' : task.priority === 'medium' ? 'Medium' : 'Low';
+  const linkedGoal = task.goal_id && goalsById ? goalsById[task.goal_id] : undefined;
 
   return (
     <div className={`task-card ${task.completed ? 'task-completed' : ''}`}>
-      {/* Checkbox Trigger */}
       <button
         type="button"
         className="task-checkbox-btn"
@@ -53,12 +59,11 @@ export const TaskCard: React.FC<TaskCardProps> = ({
         )}
       </button>
 
-      {/* Main Task Body */}
       <div className="task-details">
         <div className="task-title-row">
           <span className="task-title">{task.title}</span>
           <span className={getPriorityBadgeClass(task.priority)}>
-            {task.priority.toUpperCase()}
+            {priorityLabel}
           </span>
         </div>
 
@@ -66,32 +71,31 @@ export const TaskCard: React.FC<TaskCardProps> = ({
 
         <div className="task-meta-row">
           <span className="task-meta-item">
-            ⏱️ {task.estimated_duration_minutes || 30} min
+            <Clock size={12} /> {formatDuration(task.estimated_duration_minutes)}
           </span>
           {task.due_time && (
             <span className="task-meta-item">
-              <Clock size={13} /> {formatDueTime(task.due_time)}
+              {formatTime12h(task.due_time)}
             </span>
           )}
           {task.due_date && (
             <span className="task-meta-item">
-              📅 {task.due_date}
+              <Calendar size={12} /> {task.due_date}
             </span>
           )}
           {Boolean(task.rescheduled_count && task.rescheduled_count > 0) && (
             <span className="task-meta-item task-rescheduled-badge">
-              🔄 Rescheduled {task.rescheduled_count}x
+              <Repeat size={12} /> Moved {task.rescheduled_count}x
             </span>
           )}
           {Boolean(task.goal_id) && (
             <span className="task-meta-item task-goal-badge">
-              🎯 Linked Goal
+              <Target size={12} /> {linkedGoal ? linkedGoal.title : 'Linked goal'}
             </span>
           )}
         </div>
       </div>
 
-      {/* Task Quick Actions */}
       <div className="task-actions">
         {task.completed ? (
           <button

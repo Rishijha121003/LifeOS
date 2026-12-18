@@ -1,10 +1,11 @@
 from datetime import date, timedelta
 from typing import List, Optional, Tuple, Dict
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 from sqlalchemy import select
 
 from app.models.habit import Habit, HabitLog
 from app.schemas.habit import HabitCreate, HabitUpdate, HabitStats
+from app.services.time_authority import get_utc_now
 
 
 def calculate_habit_streaks(completed_dates: List[date], reference_date: Optional[date] = None) -> Tuple[int, int]:
@@ -16,7 +17,7 @@ def calculate_habit_streaks(completed_dates: List[date], reference_date: Optiona
         return 0, 0
 
     unique_dates = sorted(set(completed_dates))
-    ref_date = reference_date if reference_date else date.today()
+    ref_date = reference_date if reference_date else get_utc_now().date()
 
     # Calculate Best Streak
     best_streak = 0
@@ -52,14 +53,15 @@ def calculate_habit_streaks(completed_dates: List[date], reference_date: Optiona
 def calculate_30_day_completion_rate(completed_dates: List[date], reference_date: Optional[date] = None) -> float:
     if not completed_dates:
         return 0.0
-    ref_date = reference_date if reference_date else date.today()
+    ref_date = reference_date if reference_date else get_utc_now().date()
     cutoff_date = ref_date - timedelta(days=29)
     valid_completions = sum(1 for d in set(completed_dates) if cutoff_date <= d <= ref_date)
     return round((valid_completions / 30.0) * 100.0, 2)
 
 
-def create_habit(db: Session, payload: HabitCreate) -> Habit:
+def create_habit(db: Session, payload: HabitCreate, owner_user_id: int) -> Habit:
     habit = Habit(
+        owner_user_id=owner_user_id,
         title=payload.title,
         description=payload.description,
         frequency_type=payload.frequency_type,
@@ -72,12 +74,21 @@ def create_habit(db: Session, payload: HabitCreate) -> Habit:
     return habit
 
 
-def get_habit(db: Session, habit_id: int) -> Optional[Habit]:
-    return db.get(Habit, habit_id)
+def get_habit(db: Session, habit_id: int, owner_user_id: int) -> Optional[Habit]:
+    stmt = (
+        select(Habit)
+        .options(selectinload(Habit.logs))
+        .where(Habit.id == habit_id, Habit.owner_user_id == owner_user_id)
+    )
+    return db.scalars(stmt).first()
 
 
-def list_habits(db: Session, include_archived: bool = False) -> List[Habit]:
-    stmt = select(Habit)
+def list_habits(db: Session, owner_user_id: int, include_archived: bool = False) -> List[Habit]:
+    stmt = (
+        select(Habit)
+        .options(selectinload(Habit.logs))
+        .where(Habit.owner_user_id == owner_user_id)
+    )
     if not include_archived:
         stmt = stmt.where(Habit.archived == False)
     stmt = stmt.order_by(Habit.id)
@@ -113,6 +124,20 @@ def log_habit_completion(db: Session, habit_id: int, completed_date: date) -> Ha
     db.commit()
     db.refresh(log)
     return log
+
+
+def unlog_habit_completion(db: Session, habit_id: int, completed_date: date) -> bool:
+    stmt = select(HabitLog).where(
+        HabitLog.habit_id == habit_id,
+        HabitLog.completed_date == completed_date
+    )
+    existing = db.scalars(stmt).first()
+    if not existing:
+        return False
+
+    db.delete(existing)
+    db.commit()
+    return True
 
 
 def get_habit_stats(habit: Habit, reference_date: Optional[date] = None) -> HabitStats:

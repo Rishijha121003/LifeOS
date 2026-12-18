@@ -1,23 +1,37 @@
 import React, { useState, useEffect } from 'react';
 import type { GoalDetail, GoalCreatePayload, GoalStatus } from '../../types/goal';
-import { X, Plus, Trash2 } from 'lucide-react';
+import { BarChart2, Calendar, Plus, Target, Trash2 } from 'lucide-react';
+import { FormErrorBanner, FormField, FormFooter, LifeOSFormModal } from '../forms';
 
 interface AddGoalModalProps {
   isOpen: boolean;
   onClose: () => void;
   onSubmit: (payload: GoalCreatePayload, editingGoalId?: number) => Promise<void>;
   goalToEdit?: GoalDetail | null;
+  mode?: 'goal' | 'tracker';
 }
+
+const PRESET_CATEGORIES = [
+  'Study / DSA',
+  'Coding',
+  'Projects',
+  'Reading',
+  'Career',
+  'Health',
+  'Personal',
+];
 
 export const AddGoalModal: React.FC<AddGoalModalProps> = ({
   isOpen,
   onClose,
   onSubmit,
   goalToEdit,
+  mode = 'goal',
 }) => {
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
-  const [category, setCategory] = useState('Career');
+  const [categorySelect, setCategorySelect] = useState('Study / DSA');
+  const [customCategory, setCustomCategory] = useState('');
   const [targetDate, setTargetDate] = useState('');
   const [status, setStatus] = useState<GoalStatus>('active');
   const [initialMilestones, setInitialMilestones] = useState<string[]>([]);
@@ -29,23 +43,29 @@ export const AddGoalModal: React.FC<AddGoalModalProps> = ({
     if (goalToEdit) {
       setTitle(goalToEdit.title);
       setDescription(goalToEdit.description || '');
-      setCategory(goalToEdit.category || 'Career');
+      const existingCat = goalToEdit.category || 'Career';
+      if (PRESET_CATEGORIES.includes(existingCat)) {
+        setCategorySelect(existingCat);
+        setCustomCategory('');
+      } else {
+        setCategorySelect('Custom');
+        setCustomCategory(existingCat);
+      }
       setTargetDate(goalToEdit.target_date || '');
       setStatus(goalToEdit.status);
       setInitialMilestones([]);
     } else {
       setTitle('');
       setDescription('');
-      setCategory('Career');
+      setCategorySelect(mode === 'tracker' ? 'Health' : 'Career');
+      setCustomCategory('');
       setTargetDate('');
       setStatus('active');
       setInitialMilestones([]);
     }
     setNewMilestoneInput('');
     setError(null);
-  }, [goalToEdit, isOpen]);
-
-  if (!isOpen) return null;
+  }, [goalToEdit, isOpen, mode]);
 
   const handleAddInitialMilestone = () => {
     if (!newMilestoneInput.trim()) return;
@@ -60,9 +80,15 @@ export const AddGoalModal: React.FC<AddGoalModalProps> = ({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim()) {
-      setError('Goal title is required.');
+      setError(mode === 'tracker' ? 'Tracker name is required.' : 'Goal title is required.');
       return;
     }
+
+    const finalCategory =
+      categorySelect === 'Custom'
+        ? customCategory.trim() || 'General'
+        : categorySelect;
+
     setError(null);
     setSubmitting(true);
 
@@ -71,177 +97,218 @@ export const AddGoalModal: React.FC<AddGoalModalProps> = ({
         {
           title: title.trim(),
           description: description.trim() || null,
-          category: category.trim() || 'General',
+          category: finalCategory,
           target_date: targetDate || null,
           status,
           milestones: initialMilestones.map((m, idx) => ({ title: m, order_index: idx + 1 })),
         },
-        goalToEdit ? goalToEdit.id : undefined
+        goalToEdit ? goalToEdit.id : undefined,
       );
       onClose();
-    } catch (err: any) {
-      setError(err.message || 'Failed to save goal.');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to save.');
     } finally {
       setSubmitting(false);
     }
   };
 
+  const isTracker = mode === 'tracker';
+  const modalTitle = goalToEdit
+    ? isTracker
+      ? 'Edit Tracker'
+      : 'Edit Goal'
+    : isTracker
+      ? 'Add Tracker'
+      : 'Create Goal';
+  const modalSubtitle = isTracker
+    ? 'Track what matters to you'
+    : 'Set a goal. Achieve more.';
+
   return (
-    <div className="modal-overlay" onClick={onClose} role="dialog" aria-modal="true">
-      <div className="modal-card" onClick={(e) => e.stopPropagation()}>
-        <div className="modal-header">
-          <h3 className="modal-title">{goalToEdit ? 'Edit Goal' : 'Define New Goal'}</h3>
-          <button type="button" className="modal-close-btn" onClick={onClose}>
-            <X size={18} />
-          </button>
-        </div>
+    <LifeOSFormModal
+      isOpen={isOpen}
+      onClose={onClose}
+      variant={isTracker ? 'tracker' : 'goal'}
+      badgeIcon={isTracker ? <BarChart2 size={16} /> : <Target size={16} />}
+      title={modalTitle}
+      subtitle={modalSubtitle}
+      disabled={submitting}
+      labelledBy="lfm-goal-modal-title"
+    >
+      <form onSubmit={handleSubmit} className="lfm-form">
+        <FormErrorBanner message={error} />
 
-        <form onSubmit={handleSubmit}>
-          <div className="modal-body">
-            {error && <div className="form-error-alert">{error}</div>}
+        <FormField
+          label={isTracker ? 'Tracker Name' : 'Goal Title'}
+          htmlFor="goal-title"
+          required
+        >
+          <input
+            id="goal-title"
+            type="text"
+            className="lfm-input"
+            placeholder={isTracker ? 'e.g. Water Intake' : 'e.g. Master DSA'}
+            value={title}
+            onChange={(e) => {
+              setTitle(e.target.value);
+              if (error) setError(null);
+            }}
+            disabled={submitting}
+            autoFocus
+          />
+        </FormField>
 
-          <div className="form-group">
-            <label className="form-label" htmlFor="goal-title">
-              Goal Title <span className="text-danger">*</span>
-            </label>
-            <input
-              id="goal-title"
-              type="text"
-              className="form-input"
-              placeholder="e.g. Master Backend Engineering Architecture"
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              disabled={submitting}
-              autoFocus
-            />
-          </div>
-
-          <div className="form-group">
-            <label className="form-label" htmlFor="goal-desc">
-              Description / Vision
-            </label>
-            <textarea
-              id="goal-desc"
-              className="form-textarea"
-              placeholder="e.g. Complete core system design mastery and build production scalable tools"
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              rows={2}
-              disabled={submitting}
-            />
-          </div>
-
-          <div className="form-row">
-            <div className="form-group col-half">
-              <label className="form-label" htmlFor="goal-category">
-                Category
-              </label>
-              <select
-                id="goal-category"
-                className="form-select"
-                value={category}
-                onChange={(e) => setCategory(e.target.value)}
-                disabled={submitting}
-              >
-                <option value="Career">Career & Tech</option>
-                <option value="Learning">Learning & Education</option>
-                <option value="Health">Health & Fitness</option>
-                <option value="Personal">Personal & Financial</option>
-              </select>
-            </div>
-
-            <div className="form-group col-half">
-              <label className="form-label" htmlFor="goal-target">
-                Target Completion Date
-              </label>
+        <div className="lfm-row-2">
+          <FormField label="Target Date" htmlFor="goal-target" optional>
+            <div className="lfm-input-with-icon">
+              <span className="lfm-prefix-icon">
+                <Calendar size={14} />
+              </span>
               <input
                 id="goal-target"
                 type="date"
-                className="form-input"
+                className="lfm-input"
                 value={targetDate}
                 onChange={(e) => setTargetDate(e.target.value)}
                 disabled={submitting}
               />
             </div>
-          </div>
+          </FormField>
 
-          {goalToEdit && (
-            <div className="form-group">
-              <label className="form-label" htmlFor="goal-status">
-                Status
-              </label>
+          <FormField label="Category" htmlFor="goal-category">
+            <div className="lfm-input-with-icon">
+              <span className="lfm-prefix-icon">
+                <span className="lfm-dot" style={{ background: '#3B82F6' }} />
+              </span>
               <select
-                id="goal-status"
-                className="form-select"
-                value={status}
-                onChange={(e) => setStatus(e.target.value as GoalStatus)}
+                id="goal-category"
+                className="lfm-select"
+                value={categorySelect}
+                onChange={(e) => setCategorySelect(e.target.value)}
                 disabled={submitting}
               >
-                <option value="active">Active</option>
-                <option value="completed">Completed</option>
-                <option value="archived">Archived</option>
+                {PRESET_CATEGORIES.map((cat) => (
+                  <option key={cat} value={cat}>
+                    {cat}
+                  </option>
+                ))}
+                <option value="Custom">Custom...</option>
               </select>
             </div>
-          )}
-
-          {!goalToEdit && (
-            <div className="form-group">
-              <label className="form-label">Initial Milestones (Optional)</label>
-              <div className="milestone-input-row">
-                <input
-                  type="text"
-                  className="form-input"
-                  placeholder="Add a key milestone..."
-                  value={newMilestoneInput}
-                  onChange={(e) => setNewMilestoneInput(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
-                      e.preventDefault();
-                      handleAddInitialMilestone();
-                    }
-                  }}
-                  disabled={submitting}
-                />
-                <button
-                  type="button"
-                  className="btn btn-secondary"
-                  onClick={handleAddInitialMilestone}
-                  disabled={submitting || !newMilestoneInput.trim()}
-                >
-                  <Plus size={16} /> Add
-                </button>
-              </div>
-
-              {initialMilestones.length > 0 && (
-                <div className="initial-milestones-preview">
-                  {initialMilestones.map((m, idx) => (
-                    <div key={idx} className="initial-milestone-tag">
-                      <span>{idx + 1}. {m}</span>
-                      <button
-                        type="button"
-                        className="btn-icon-xs"
-                        onClick={() => handleRemoveInitialMilestone(idx)}
-                      >
-                        <Trash2 size={12} />
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
+          </FormField>
         </div>
 
-          <div className="modal-footer">
-            <button type="button" className="btn-secondary" onClick={onClose} disabled={submitting}>
-              Cancel
-            </button>
-            <button type="submit" className="btn-primary" disabled={submitting}>
-              {submitting ? 'Saving...' : goalToEdit ? 'Update Goal' : 'Create Goal'}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
+        {categorySelect === 'Custom' && (
+          <FormField label="Custom Category Name" htmlFor="goal-custom-cat">
+            <input
+              id="goal-custom-cat"
+              type="text"
+              className="lfm-input"
+              placeholder="e.g. Writing, Music, Fitness"
+              value={customCategory}
+              onChange={(e) => setCustomCategory(e.target.value)}
+              disabled={submitting}
+            />
+          </FormField>
+        )}
+
+        <FormField label="Description" htmlFor="goal-desc" optional>
+          <input
+            id="goal-desc"
+            type="text"
+            className="lfm-input"
+            placeholder="Add more details..."
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            disabled={submitting}
+          />
+        </FormField>
+
+        {goalToEdit && (
+          <FormField label="Status" htmlFor="goal-status">
+            <select
+              id="goal-status"
+              className="lfm-select"
+              value={status}
+              onChange={(e) => setStatus(e.target.value as GoalStatus)}
+              disabled={submitting}
+            >
+              <option value="active">Active</option>
+              <option value="completed">Completed</option>
+              <option value="archived">Archived</option>
+            </select>
+          </FormField>
+        )}
+
+        {!goalToEdit && (
+          <FormField
+            label={isTracker ? 'Tracking Milestones' : 'Initial Milestones'}
+            optional
+          >
+            <div style={{ display: 'flex', gap: 8 }}>
+              <input
+                type="text"
+                className="lfm-input"
+                placeholder="Add a key milestone..."
+                value={newMilestoneInput}
+                onChange={(e) => setNewMilestoneInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    handleAddInitialMilestone();
+                  }
+                }}
+                disabled={submitting}
+              />
+              <button
+                type="button"
+                className="lfm-btn-cancel"
+                onClick={handleAddInitialMilestone}
+                disabled={submitting || !newMilestoneInput.trim()}
+                style={{ flexShrink: 0 }}
+              >
+                <Plus size={14} /> Add
+              </button>
+            </div>
+
+            {initialMilestones.length > 0 && (
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>
+                {initialMilestones.map((m, idx) => (
+                  <span key={idx} className="lfm-pill-choice active" style={{ gap: 6 }}>
+                    <span>
+                      {idx + 1}. {m}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveInitialMilestone(idx)}
+                      aria-label={`Remove milestone ${m}`}
+                      style={{ color: '#FFFFFF', display: 'inline-flex', alignItems: 'center' }}
+                    >
+                      <Trash2 size={11} />
+                    </button>
+                  </span>
+                ))}
+              </div>
+            )}
+          </FormField>
+        )}
+
+        <FormFooter
+          onCancel={onClose}
+          primaryLabel={
+            submitting
+              ? 'Saving...'
+              : goalToEdit
+                ? isTracker
+                  ? 'Update Tracker'
+                  : 'Update Goal'
+                : isTracker
+                  ? 'Create Tracker'
+                  : 'Create Goal'
+          }
+          submitting={submitting}
+        />
+      </form>
+    </LifeOSFormModal>
   );
 };

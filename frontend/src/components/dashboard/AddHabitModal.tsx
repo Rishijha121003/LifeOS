@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import type { Habit, HabitCreatePayload, HabitFrequency, HabitPriority } from '../../types/habit';
-import { X } from 'lucide-react';
+import { Flame, Star } from 'lucide-react';
+import { FormErrorBanner, FormField, FormFooter, LifeOSFormModal } from '../forms';
 
 interface AddHabitModalProps {
   isOpen: boolean;
@@ -40,8 +41,6 @@ export const AddHabitModal: React.FC<AddHabitModalProps> = ({
     setError(null);
   }, [habitToEdit, isOpen]);
 
-  if (!isOpen) return null;
-
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim()) {
@@ -58,133 +57,117 @@ export const AddHabitModal: React.FC<AddHabitModalProps> = ({
           description: description.trim() || null,
           frequency_type: frequencyType,
           target_days_per_week: targetDaysPerWeek,
-          priority: priority,
+          priority,
         },
-        habitToEdit ? habitToEdit.id : undefined
+        habitToEdit ? habitToEdit.id : undefined,
       );
       onClose();
-    } catch (err: any) {
-      setError(err.message || 'Failed to save habit.');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to save habit.');
     } finally {
       setSubmitting(false);
     }
   };
 
   return (
-    <div className="modal-overlay" onClick={onClose} role="dialog" aria-modal="true">
-      <div className="modal-card" onClick={(e) => e.stopPropagation()}>
-        <div className="modal-header">
-          <h3 className="modal-title">{habitToEdit ? 'Edit Habit Routine' : 'Create New Habit'}</h3>
-          <button type="button" className="modal-close-btn" onClick={onClose}>
-            <X size={18} />
-          </button>
+    <LifeOSFormModal
+      isOpen={isOpen}
+      onClose={onClose}
+      variant="habit"
+      badgeIcon={<Flame size={17} />}
+      title={habitToEdit ? 'Edit Habit Routine' : 'Create New Habit'}
+      subtitle="Build a routine, one day at a time."
+      disabled={submitting}
+      labelledBy="lfm-habit-modal-title"
+    >
+      <form onSubmit={handleSubmit} className="lfm-form">
+        <FormErrorBanner message={error} />
+
+        <FormField label="Habit Title" htmlFor="habit-title" required>
+          <input
+            id="habit-title"
+            type="text"
+            className="lfm-input"
+            placeholder="e.g. Daily Exercise"
+            value={title}
+            onChange={(e) => {
+              setTitle(e.target.value);
+              if (error) setError(null);
+            }}
+            disabled={submitting}
+            autoFocus
+          />
+        </FormField>
+
+        <FormField label="Description / Intention" htmlFor="habit-desc" optional>
+          <textarea
+            id="habit-desc"
+            className="lfm-textarea"
+            placeholder="Why is this habit important?"
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            rows={2}
+            disabled={submitting}
+          />
+        </FormField>
+
+        <div className="lfm-row-2">
+          <FormField label="Frequency" htmlFor="habit-freq">
+            <select
+              id="habit-freq"
+              className="lfm-select"
+              value={frequencyType}
+              onChange={(e) => {
+                const val = e.target.value as HabitFrequency;
+                setFrequencyType(val);
+                if (val === 'daily') setTargetDaysPerWeek(7);
+              }}
+              disabled={submitting}
+            >
+              <option value="daily">Daily</option>
+              <option value="weekly">Weekly Target</option>
+            </select>
+          </FormField>
+
+          <FormField label="Target Days / Week" htmlFor="habit-target">
+            <input
+              id="habit-target"
+              type="number"
+              min={1}
+              max={7}
+              className="lfm-input"
+              value={targetDaysPerWeek}
+              onChange={(e) => setTargetDaysPerWeek(parseInt(e.target.value, 10) || 1)}
+              disabled={submitting || frequencyType === 'daily'}
+            />
+          </FormField>
         </div>
 
-        <form onSubmit={handleSubmit}>
-          <div className="modal-body">
-            {error && (
-              <div style={{ padding: '8px 12px', background: '#FEF2F2', border: '1px solid #FECACA', borderRadius: '8px', color: '#DC2626', fontSize: '0.8125rem' }}>
-                {error}
-              </div>
-            )}
-
-            <div className="form-group">
-              <label className="form-label" htmlFor="habit-title">
-                Habit Title *
-              </label>
-              <input
-                id="habit-title"
-                type="text"
-                className="form-input"
-                placeholder="e.g. Daily LeetCode Problem"
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                disabled={submitting}
-                autoFocus
-              />
-            </div>
-
-            <div className="form-group">
-              <label className="form-label" htmlFor="habit-desc">
-                Description / Intention
-              </label>
-              <textarea
-                id="habit-desc"
-                className="form-textarea"
-                placeholder="e.g. Build algorithm problem solving consistency"
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-                rows={2}
-                disabled={submitting}
-              />
-            </div>
-
-            <div className="form-row-2">
-              <div className="form-group">
-                <label className="form-label" htmlFor="habit-freq">
-                  Frequency
-                </label>
-                <select
-                  id="habit-freq"
-                  className="form-select"
-                  value={frequencyType}
-                  onChange={(e) => {
-                    const val = e.target.value as HabitFrequency;
-                    setFrequencyType(val);
-                    if (val === 'daily') setTargetDaysPerWeek(7);
-                  }}
-                  disabled={submitting}
-                >
-                  <option value="daily">Daily</option>
-                  <option value="weekly">Weekly Target</option>
-                </select>
-              </div>
-
-              <div className="form-group">
-                <label className="form-label" htmlFor="habit-target">
-                  Target Days / Wk
-                </label>
-                <input
-                  id="habit-target"
-                  type="number"
-                  min={1}
-                  max={7}
-                  className="form-input"
-                  value={targetDaysPerWeek}
-                  onChange={(e) => setTargetDaysPerWeek(parseInt(e.target.value, 10) || 1)}
-                  disabled={submitting || frequencyType === 'daily'}
-                />
-              </div>
-            </div>
-
-            <div className="form-group">
-              <label className="form-label" htmlFor="habit-priority">
-                Priority
-              </label>
-              <select
-                id="habit-priority"
-                className="form-select"
-                value={priority}
-                onChange={(e) => setPriority(e.target.value as HabitPriority)}
-                disabled={submitting}
-              >
-                <option value="low">Low Priority</option>
-                <option value="medium">Medium Priority</option>
-                <option value="high">High Priority</option>
-              </select>
-            </div>
+        <FormField label="Priority" htmlFor="habit-priority">
+          <div className="lfm-input-with-icon">
+            <span className="lfm-prefix-icon" style={{ color: '#F59E0B' }}>
+              <Star size={14} fill="#F59E0B" />
+            </span>
+            <select
+              id="habit-priority"
+              className="lfm-select"
+              value={priority}
+              onChange={(e) => setPriority(e.target.value as HabitPriority)}
+              disabled={submitting}
+            >
+              <option value="low">Low Priority</option>
+              <option value="medium">Medium Priority</option>
+              <option value="high">High Priority</option>
+            </select>
           </div>
+        </FormField>
 
-          <div className="modal-footer">
-            <button type="button" className="btn-secondary" onClick={onClose} disabled={submitting}>
-              Cancel
-            </button>
-            <button type="submit" className="btn-primary" disabled={submitting}>
-              {submitting ? 'Saving...' : habitToEdit ? 'Update Habit' : 'Create Habit'}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
+        <FormFooter
+          onCancel={onClose}
+          primaryLabel={submitting ? 'Saving...' : habitToEdit ? 'Update Habit' : 'Create Habit'}
+          submitting={submitting}
+        />
+      </form>
+    </LifeOSFormModal>
   );
 };

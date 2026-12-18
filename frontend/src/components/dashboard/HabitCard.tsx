@@ -1,11 +1,13 @@
 import React from 'react';
 import type { Habit } from '../../types/habit';
-import { Flame, Trophy, CheckCircle2, Check, Edit3, Archive, ArchiveRestore, Trash2 } from 'lucide-react';
+import { getTodayLocalDate, getWeekDates, getWeekStartMonday, parseLocalDate } from '../../utils/date';
+import { Flame, Trophy, Check, Edit3, Archive, ArchiveRestore, Trash2 } from 'lucide-react';
 
 interface HabitCardProps {
   habit: Habit;
   isLoggedToday: boolean;
   onLogToday: (habitId: number) => void;
+  onToggleDate?: (habit: Habit, dateStr: string) => void;
   onEdit: (habit: Habit) => void;
   onToggleArchive: (habit: Habit) => void;
   onDelete: (habitId: number) => void;
@@ -15,6 +17,7 @@ export const HabitCard: React.FC<HabitCardProps> = ({
   habit,
   isLoggedToday,
   onLogToday,
+  onToggleDate,
   onEdit,
   onToggleArchive,
   onDelete,
@@ -30,40 +33,31 @@ export const HabitCard: React.FC<HabitCardProps> = ({
     }
   };
 
+  const todayStr = getTodayLocalDate();
+  const weekDates = getWeekDates(getWeekStartMonday(todayStr));
+  const completedSet = new Set(habit.completed_dates || []);
+
   return (
     <div className={`habit-card ${habit.archived ? 'habit-archived' : ''}`}>
-      {/* 1. Header Row */}
       <div className="habit-header">
         <div className="habit-title-area">
           <h3 className="habit-title">{habit.title}</h3>
-          
           <div className="habit-badges-row">
             <span className={getPriorityBadgeClass(habit.priority)}>
-              {habit.priority.toUpperCase()}
+              {habit.priority.charAt(0).toUpperCase() + habit.priority.slice(1)}
             </span>
-            <span
-              style={{
-                fontSize: '0.6875rem',
-                fontWeight: 700,
-                padding: '2px 8px',
-                borderRadius: '6px',
-                background: '#EEF2FF',
-                color: '#4F46E5',
-              }}
-            >
+            <span className="badge badge-indigo">
               {habit.frequency_type === 'daily' ? 'Daily' : `${habit.target_days_per_week}x / wk`}
             </span>
           </div>
         </div>
 
-        {/* Action Controls */}
         <div className="habit-actions">
           <button
             type="button"
             className="task-action-btn"
             title="Edit habit"
             onClick={() => onEdit(habit)}
-            style={{ padding: '5px', borderRadius: '6px', background: 'transparent', border: 'none', cursor: 'pointer', color: '#64748B' }}
           >
             <Edit3 size={15} />
           </button>
@@ -72,7 +66,6 @@ export const HabitCard: React.FC<HabitCardProps> = ({
             className="task-action-btn"
             title={habit.archived ? 'Unarchive habit' : 'Archive habit'}
             onClick={() => onToggleArchive(habit)}
-            style={{ padding: '5px', borderRadius: '6px', background: 'transparent', border: 'none', cursor: 'pointer', color: '#64748B' }}
           >
             {habit.archived ? <ArchiveRestore size={15} /> : <Archive size={15} />}
           </button>
@@ -81,71 +74,86 @@ export const HabitCard: React.FC<HabitCardProps> = ({
             className="task-action-btn task-action-delete"
             title="Delete habit"
             onClick={() => onDelete(habit.id)}
-            style={{ padding: '5px', borderRadius: '6px', background: 'transparent', border: 'none', cursor: 'pointer', color: '#94A3B8' }}
           >
             <Trash2 size={15} />
           </button>
         </div>
       </div>
 
-      {/* 2. Habit Description */}
-      {habit.description ? (
-        <p className="habit-description">{habit.description}</p>
-      ) : (
-        <div style={{ height: '8px' }} />
-      )}
+      {habit.description && <p className="habit-description">{habit.description}</p>}
 
-      {/* 3. Streak Metrics 3-Column Box */}
       <div className="habit-metrics-grid">
         <div className="habit-metric-box">
-          <div className="habit-metric-value-row">
-            <Flame size={15} color="#EA580C" />
-            <span className="habit-metric-value" style={{ color: '#EA580C' }}>
-              {habit.current_streak || 0}d
-            </span>
+          <span className="habit-metric-icon icon-flame"><Flame size={15} /></span>
+          <div className="habit-metric-details">
+            <span className="habit-metric-value">{habit.current_streak}</span>
+            <span className="habit-metric-label">Current streak</span>
           </div>
-          <span className="habit-metric-label">Current</span>
-        </div>
-
-        <div className="habit-metric-box" style={{ borderLeft: '1px solid #E2E8F0', borderRight: '1px solid #E2E8F0' }}>
-          <div className="habit-metric-value-row">
-            <Trophy size={15} color="#D97706" />
-            <span className="habit-metric-value" style={{ color: '#D97706' }}>
-              {habit.best_streak || 0}d
-            </span>
-          </div>
-          <span className="habit-metric-label">Best</span>
         </div>
 
         <div className="habit-metric-box">
-          <div className="habit-metric-value-row">
-            <Check size={15} color="#4F46E5" />
-            <span className="habit-metric-value" style={{ color: '#4F46E5' }}>
-              {habit.total_completions || 0}
-            </span>
+          <span className="habit-metric-icon icon-trophy"><Trophy size={15} /></span>
+          <div className="habit-metric-details">
+            <span className="habit-metric-value">{habit.best_streak}</span>
+            <span className="habit-metric-label">Best streak</span>
           </div>
-          <span className="habit-metric-label">Total Logs</span>
+        </div>
+
+        <div className="habit-metric-box">
+          <span className="habit-metric-icon icon-total"><Check size={15} /></span>
+          <div className="habit-metric-details">
+            <span className="habit-metric-value">{habit.total_completions}</span>
+            <span className="habit-metric-label">Total logs</span>
+          </div>
         </div>
       </div>
 
-      {/* 4. Footer Action */}
+      {!habit.archived && (
+        <div className="habit-week-strip">
+          <div className="habit-week-dots">
+            {weekDates.map((d) => {
+              const letter = parseLocalDate(d).toLocaleDateString('en-US', { weekday: 'narrow' });
+              const filled = completedSet.has(d);
+              return (
+                <button
+                  key={d}
+                  type="button"
+                  className={`habit-day-dot-btn ${filled ? 'filled' : ''} ${d === todayStr ? 'is-selected-day' : ''}`}
+                  onClick={() => onToggleDate && onToggleDate(habit, d)}
+                  aria-label={`${habit.title} on ${d}`}
+                >
+                  {letter}
+                </button>
+              );
+            })}
+          </div>
+          <span className="habit-week-ratio">
+            {weekDates.filter((d) => completedSet.has(d)).length}/
+            {habit.frequency_type === 'daily' ? 7 : habit.target_days_per_week} wk
+          </span>
+        </div>
+      )}
+
       {!habit.archived && (
         <div className="habit-footer">
           <button
             type="button"
-            className={`habit-log-btn ${isLoggedToday ? 'habit-logged' : 'btn-primary'}`}
-            onClick={() => !isLoggedToday && onLogToday(habit.id)}
-            disabled={isLoggedToday}
+            className={`btn habit-log-btn ${isLoggedToday ? 'habit-logged' : 'btn-primary'}`}
+            onClick={() => {
+              if (onToggleDate) {
+                onToggleDate(habit, todayStr);
+              } else if (!isLoggedToday) {
+                onLogToday(habit.id);
+              }
+            }}
           >
             {isLoggedToday ? (
               <>
-                <CheckCircle2 size={16} color="#059669" />
-                <span>Completed Today</span>
+                <Check size={16} /> Completed today (click to undo)
               </>
             ) : (
               <>
-                <Flame size={16} />
-                <span>Mark Done Today</span>
+                <Flame size={16} /> Mark done today
               </>
             )}
           </button>

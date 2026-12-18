@@ -1,44 +1,55 @@
-import React, { useState, useEffect } from 'react';
-import type { Habit, HabitCreatePayload, HabitDetail } from '../types/habit';
-import { fetchHabits, fetchHabitDetail, createHabit, updateHabit, deleteHabit, logHabitCompletion } from '../api/habits';
-import { HabitCard } from '../components/dashboard/HabitCard';
+import React, { useEffect, useMemo, useState } from 'react';
+import type { Habit, HabitCreatePayload } from '../types/habit';
+import {
+  createHabit,
+  deleteHabit,
+  fetchHabits,
+  logHabitCompletion,
+  unlogHabitCompletion,
+  updateHabit,
+} from '../api/habits';
 import { AddHabitModal } from '../components/dashboard/AddHabitModal';
-import { Plus, Flame, RefreshCw, Archive, CheckCircle2, Sparkles } from 'lucide-react';
+import { HabitMicroStrip } from '../components/habits/HabitMicroStrip';
+import { addDays, getTodayLocalDate } from '../utils/date';
+import {
+  Archive,
+  ArchiveRestore,
+  ArrowRight,
+  Check,
+  Edit3,
+  Plus,
+  RefreshCw,
+  Sprout,
+  Trash2,
+} from 'lucide-react';
 
 interface HabitsViewProps {
   showToast: (text: string, type?: 'success' | 'info') => void;
+  onHabitsChanged?: () => Promise<void>;
 }
 
-export const HabitsView: React.FC<HabitsViewProps> = ({ showToast }) => {
+export const HabitsView: React.FC<HabitsViewProps> = ({ showToast, onHabitsChanged }) => {
   const [habits, setHabits] = useState<Habit[]>([]);
-  const [habitDetails, setHabitDetails] = useState<Record<number, HabitDetail>>({});
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
   const [showArchived, setShowArchived] = useState<boolean>(false);
+  const [priorityFilter, setPriorityFilter] = useState<string>('all');
   const [isModalOpen, setIsModalOpen] = useState<boolean>(false);
   const [editingHabit, setEditingHabit] = useState<Habit | null>(null);
 
-  const todayStr = new Date().toISOString().split('T')[0];
+  const todayStr = getTodayLocalDate();
+  const last7Dates = useMemo(
+    () => Array.from({ length: 7 }, (_, idx) => addDays(todayStr, idx - 6)),
+    [todayStr],
+  );
 
   const loadHabits = async () => {
     setLoading(true);
     setError(null);
     try {
-      const data = await fetchHabits(showArchived);
+      const data = await fetchHabits(true);
       setHabits(data);
-
-      // Pre-fetch details for detailed streak/log tracking
-      const detailsMap: Record<number, HabitDetail> = {};
-      for (const h of data) {
-        try {
-          const detail = await fetchHabitDetail(h.id);
-          detailsMap[h.id] = detail;
-        } catch {
-          // Ignore individual detail fetch error
-        }
-      }
-      setHabitDetails(detailsMap);
-    } catch (err: any) {
+    } catch (err) {
       console.error('Error fetching habits:', err);
       setError('Unable to load habits from backend engine.');
     } finally {
@@ -48,38 +59,46 @@ export const HabitsView: React.FC<HabitsViewProps> = ({ showToast }) => {
 
   useEffect(() => {
     loadHabits();
-  }, [showArchived]);
+  }, []);
+
+  const syncAfterChange = async () => {
+    await loadHabits();
+    if (onHabitsChanged) await onHabitsChanged();
+  };
 
   const handleCreateOrUpdateHabit = async (payload: HabitCreatePayload, editingId?: number) => {
     if (editingId) {
-      const updated = await updateHabit(editingId, payload);
-      setHabits((prev) => prev.map((h) => (h.id === editingId ? updated : h)));
+      await updateHabit(editingId, payload);
       showToast('Habit updated successfully');
     } else {
-      const created = await createHabit(payload);
-      setHabits((prev) => [created, ...prev]);
-      showToast('New habit routine created!');
+      await createHabit(payload);
+      showToast('New habit routine created');
     }
-    loadHabits();
+    await syncAfterChange();
   };
 
-  const handleLogToday = async (habitId: number) => {
+  const handleToggleDate = async (habit: Habit, dateStr: string) => {
+    const isCompleted = (habit.completed_dates || []).includes(dateStr);
     try {
-      await logHabitCompletion(habitId, todayStr);
-      showToast('Habit logged for today! 🔥');
-      loadHabits();
-    } catch (err: any) {
-      showToast('Failed to log habit completion', 'info');
+      if (isCompleted) {
+        await unlogHabitCompletion(habit.id, dateStr);
+        showToast('Habit log removed', 'info');
+      } else {
+        await logHabitCompletion(habit.id, dateStr);
+        showToast('Habit logged');
+      }
+      await syncAfterChange();
+    } catch {
+      showToast('Failed to update habit log', 'info');
     }
   };
 
   const handleToggleArchive = async (habit: Habit) => {
     try {
-      const updated = await updateHabit(habit.id, { archived: !habit.archived });
-      setHabits((prev) => prev.map((h) => (h.id === habit.id ? updated : h)));
+      await updateHabit(habit.id, { archived: !habit.archived });
       showToast(habit.archived ? 'Habit restored to active list' : 'Habit archived');
-      loadHabits();
-    } catch (err: any) {
+      await syncAfterChange();
+    } catch {
       showToast('Failed to change archive status', 'info');
     }
   };
@@ -89,207 +108,243 @@ export const HabitsView: React.FC<HabitsViewProps> = ({ showToast }) => {
       await deleteHabit(habitId);
       setHabits((prev) => prev.filter((h) => h.id !== habitId));
       showToast('Habit deleted', 'info');
-    } catch (err: any) {
+      if (onHabitsChanged) await onHabitsChanged();
+    } catch {
       showToast('Failed to delete habit', 'info');
     }
   };
 
-  const activeHabits = habits.filter((h) => !h.archived);
-  const archivedHabits = habits.filter((h) => h.archived);
+  const activeHabits = useMemo(() => habits.filter((h) => !h.archived), [habits]);
+  const archivedHabits = useMemo(() => habits.filter((h) => h.archived), [habits]);
 
-  // Compute summary stats
-  const totalActiveCount = activeHabits.length;
-  const maxActiveStreak = activeHabits.reduce((max, h) => Math.max(max, h.current_streak || 0), 0);
-  const completedTodayCount = activeHabits.filter((h) => {
-    const detail = habitDetails[h.id];
-    return detail?.logs?.some((l) => l.completed_date === todayStr);
-  }).length;
+  const displayedHabits = useMemo(() => {
+    const base = showArchived ? archivedHabits : activeHabits;
+    if (priorityFilter === 'all') return base;
+    return base.filter((h) => h.priority === priorityFilter);
+  }, [showArchived, archivedHabits, activeHabits, priorityFilter]);
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
-      {/* 1. Header Bento Card */}
-      <div className="bento-card" style={{ padding: '22px 26px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '16px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
-            <div
-              style={{
-                width: '42px',
-                height: '42px',
-                borderRadius: '12px',
-                background: 'linear-gradient(135deg, #F59E0B 0%, #EA580C 100%)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                color: '#FFFFFF',
-                boxShadow: '0 4px 12px rgba(234, 88, 12, 0.25)',
-              }}
-            >
-              <Flame size={22} />
-            </div>
-            <div>
-              <h1 style={{ fontFamily: 'var(--font-family-display)', fontSize: '1.375rem', fontWeight: 800, color: '#0F172A', margin: 0 }}>
-                Habits & Routines
-              </h1>
-              <p style={{ fontSize: '0.8125rem', color: '#64748B', margin: '4px 0 0 0' }}>
-                Build compounding consistency with deterministic streak tracking and daily progress.
-              </p>
-            </div>
-          </div>
+    <div className="cc-page">
+      <div className="cc-page-header">
+        <div className="cc-page-title-block">
+          <h1 className="cc-page-title">Habits &amp; Routines</h1>
+          <p className="cc-page-subtitle">
+            Keep up with your daily routines and view the last 7 days at a glance.
+          </p>
+        </div>
 
+        <div className="cc-header-actions">
           <button
             type="button"
-            className="btn-primary"
-            style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '9px 18px', fontSize: '0.875rem' }}
+            className="cc-btn-primary"
             onClick={() => {
               setEditingHabit(null);
               setIsModalOpen(true);
             }}
           >
-            <Plus size={16} /> New Habit
-          </button>
-        </div>
-
-        {/* Filter Bar Toggles */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '18px', borderTop: '1px solid #F1F5F9', paddingTop: '14px' }}>
-          <button
-            type="button"
-            className={`filter-tab ${!showArchived ? 'active' : ''}`}
-            onClick={() => setShowArchived(false)}
-            style={{ padding: '6px 14px', fontSize: '0.8125rem', borderRadius: '8px', fontWeight: 600, cursor: 'pointer' }}
-          >
-            Active Habits ({activeHabits.length})
-          </button>
-          <button
-            type="button"
-            className={`filter-tab ${showArchived ? 'active' : ''}`}
-            onClick={() => setShowArchived(true)}
-            style={{ padding: '6px 14px', fontSize: '0.8125rem', borderRadius: '8px', fontWeight: 600, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px' }}
-          >
-            <Archive size={14} /> Archived ({archivedHabits.length})
+            <Plus size={15} /> <span>Create Habit</span> <ArrowRight size={14} />
           </button>
         </div>
       </div>
 
-      {/* 2. Top Section Stat Blocks */}
-      {!loading && !error && !showArchived && (
-        <div className="habits-summary-grid">
-          {/* Active Habits Stat */}
-          <div className="habit-stat-card">
-            <div className="habit-stat-icon-wrapper" style={{ background: '#EEF2FF', color: '#4F46E5' }}>
-              <Sparkles size={20} />
-            </div>
-            <div className="habit-stat-content">
-              <span className="habit-stat-label">Active Habits</span>
-              <span className="habit-stat-value">{totalActiveCount}</span>
-              <span className="habit-stat-subtext">Total tracked routines</span>
-            </div>
-          </div>
-
-          {/* Max Active Streak Stat */}
-          <div className="habit-stat-card">
-            <div className="habit-stat-icon-wrapper" style={{ background: '#FEF3C7', color: '#D97706' }}>
-              <Flame size={20} />
-            </div>
-            <div className="habit-stat-content">
-              <span className="habit-stat-label">Max Active Streak</span>
-              <span className="habit-stat-value" style={{ color: '#D97706' }}>
-                {maxActiveStreak} {maxActiveStreak === 1 ? 'day' : 'days'}
-              </span>
-              <span className="habit-stat-subtext">Highest ongoing streak</span>
-            </div>
-          </div>
-
-          {/* Logged Today Stat */}
-          <div className="habit-stat-card">
-            <div className="habit-stat-icon-wrapper" style={{ background: '#ECFDF5', color: '#059669' }}>
-              <CheckCircle2 size={20} />
-            </div>
-            <div className="habit-stat-content">
-              <span className="habit-stat-label">Logged Today</span>
-              <span className="habit-stat-value" style={{ color: '#059669' }}>
-                {completedTodayCount} / {totalActiveCount}
-              </span>
-              <span className="habit-stat-subtext">
-                {totalActiveCount > 0 ? Math.round((completedTodayCount / totalActiveCount) * 100) : 0}% completed today
-              </span>
-            </div>
-          </div>
+      {/* Filter Pills */}
+      <div className="cc-toolbar-card">
+        <div className="cc-chip-row">
+          <button
+            type="button"
+            className={`cc-chip ${!showArchived ? 'active' : ''}`}
+            onClick={() => setShowArchived(false)}
+          >
+            Active ({activeHabits.length})
+          </button>
+          <button
+            type="button"
+            className={`cc-chip ${showArchived ? 'active' : ''}`}
+            onClick={() => setShowArchived(true)}
+          >
+            <Archive size={13} /> Archived ({archivedHabits.length})
+          </button>
         </div>
-      )}
 
-      {/* 3. Loading State */}
+        <div className="cc-chip-row">
+          {['all', 'high', 'medium', 'low'].map((p) => (
+            <button
+              key={p}
+              type="button"
+              className={`cc-chip ${priorityFilter === p ? 'active' : ''}`}
+              onClick={() => setPriorityFilter(p)}
+              style={{ textTransform: 'capitalize' }}
+            >
+              {p === 'all' ? 'All priorities' : `${p} priority`}
+            </button>
+          ))}
+        </div>
+      </div>
+
       {loading && (
-        <div className="view-loading-state" style={{ padding: '60px', textAlign: 'center' }}>
+        <div className="view-loading-state">
           <div className="loading-spinner" />
-          <span style={{ fontSize: '0.875rem', color: '#64748B', marginTop: '12px' }}>Syncing Habits & Streaks...</span>
+          <span>Loading habits &amp; streaks...</span>
         </div>
       )}
 
-      {/* 4. Error State */}
       {!loading && error && (
-        <div className="bento-card" style={{ padding: '32px', textAlign: 'center', border: '1px solid #FCA5A5', background: '#FEF2F2' }}>
-          <p style={{ color: '#DC2626', fontWeight: 600, fontSize: '0.875rem' }}>{error}</p>
-          <button type="button" className="btn-secondary" style={{ marginTop: '12px', display: 'inline-flex', alignItems: 'center', gap: '6px' }} onClick={loadHabits}>
+        <div className="view-error-state">
+          <p>{error}</p>
+          <button type="button" className="cc-btn-secondary" onClick={loadHabits}>
             <RefreshCw size={14} /> Retry
           </button>
         </div>
       )}
 
-      {/* 5. Empty State */}
-      {!loading && !error && habits.length === 0 && (
-        <div className="bento-card" style={{ padding: '48px 24px', textAlign: 'center' }}>
-          <div style={{ width: '52px', height: '52px', borderRadius: '14px', background: '#FEF3C7', color: '#D97706', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 16px auto' }}>
-            <Flame size={26} />
-          </div>
-          <h3 style={{ fontFamily: 'var(--font-family-display)', fontSize: '1.125rem', fontWeight: 700, color: '#0F172A', margin: '0 0 6px 0' }}>
-            {showArchived ? 'No archived habits' : 'No habits tracked yet'}
+      {!loading && !error && displayedHabits.length === 0 && (
+        <div className="cc-habit-empty-card" style={{ padding: '40px 24px' }}>
+          <span
+            style={{
+              width: 48,
+              height: 48,
+              borderRadius: '50%',
+              background: '#EAF7EC',
+              color: '#2E8B57',
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <Sprout size={24} />
+          </span>
+          <h3 style={{ margin: 0, fontSize: 17, color: '#141416' }}>
+            {showArchived ? 'No archived habits' : 'Ready to start a daily ritual?'}
           </h3>
-          <p style={{ fontSize: '0.875rem', color: '#64748B', margin: '0 0 20px 0' }}>
+          <p style={{ margin: 0, fontSize: 13.5, maxWidth: 420 }}>
             {showArchived
-              ? 'Archived habits will appear here.'
-              : 'Build consistent daily routines and track deterministic streaks.'}
+              ? 'Archived habits appear here when paused.'
+              : 'Create habits like DSA Practice, Reading, Workout, or Meditation to track real streaks every day.'}
           </p>
           {!showArchived && (
             <button
               type="button"
-              className="btn-primary"
-              style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}
+              className="cc-btn-primary"
               onClick={() => {
                 setEditingHabit(null);
                 setIsModalOpen(true);
               }}
             >
-              <Plus size={16} /> Create Your First Habit
+              <Plus size={15} /> Create First Habit <ArrowRight size={14} />
             </button>
           )}
         </div>
       )}
 
-      {/* 6. Habits Grid */}
-      {!loading && !error && habits.length > 0 && (
-        <div className="habits-grid">
-          {habits.map((habit) => {
-            const detail = habitDetails[habit.id];
-            const isLoggedToday = detail?.logs?.some((l) => l.completed_date === todayStr) || false;
-            return (
-              <HabitCard
-                key={habit.id}
-                habit={habit}
-                isLoggedToday={isLoggedToday}
-                onLogToday={handleLogToday}
-                onEdit={(h) => {
-                  setEditingHabit(h);
-                  setIsModalOpen(true);
-                }}
-                onToggleArchive={handleToggleArchive}
-                onDelete={handleDeleteHabit}
-              />
-            );
-          })}
-        </div>
+      {!loading && !error && displayedHabits.length > 0 && (
+        <div className="cc-habit-cards-grid">
+            {displayedHabits.map((habit) => {
+              const completedSet = new Set(habit.completed_dates || []);
+              const loggedToday = completedSet.has(todayStr);
+
+              return (
+                <article key={habit.id} className="cc-habit-detail-card">
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
+                    <div>
+                      <div style={{ fontSize: 15.5, fontWeight: 800, color: '#141416' }}>{habit.title}</div>
+                      {habit.description && (
+                        <div style={{ fontSize: 12.5, color: '#6E667E', marginTop: 2 }}>{habit.description}</div>
+                      )}
+                    </div>
+                    <span className={`cc-pill ${habit.priority === 'high' ? 'is-work' : 'is-study'}`}>
+                      {habit.frequency_type === 'daily' ? 'Daily' : `${habit.target_days_per_week}x/wk`}
+                    </span>
+                  </div>
+
+                  <HabitMicroStrip
+                    dates={last7Dates}
+                    completedDates={habit.completed_dates || []}
+                    todayStr={todayStr}
+                    habitTitle={habit.title}
+                    onToggleDate={(d) => handleToggleDate(habit, d)}
+                  />
+
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: 4 }}>
+                    <button
+                      type="button"
+                      className={loggedToday ? 'cc-btn-secondary' : 'cc-btn-primary'}
+                      style={{ padding: '6px 12px', fontSize: 12 }}
+                      onClick={() => handleToggleDate(habit, todayStr)}
+                    >
+                      <Check size={13} /> {loggedToday ? 'Done Today' : 'Log Today'}
+                    </button>
+
+                    <div style={{ display: 'inline-flex', gap: 4 }}>
+                      <button
+                        type="button"
+                        className="task-action-btn"
+                        onClick={() => {
+                          setEditingHabit(habit);
+                          setIsModalOpen(true);
+                        }}
+                        aria-label={`Edit ${habit.title}`}
+                      >
+                        <Edit3 size={14} />
+                      </button>
+                      <button
+                        type="button"
+                        className="task-action-btn"
+                        onClick={() => handleToggleArchive(habit)}
+                        aria-label={habit.archived ? 'Restore habit' : 'Archive habit'}
+                      >
+                        {habit.archived ? <ArchiveRestore size={14} /> : <Archive size={14} />}
+                      </button>
+                      <button
+                        type="button"
+                        className="task-action-btn task-action-delete"
+                        onClick={() => handleDeleteHabit(habit.id)}
+                        aria-label={`Delete ${habit.title}`}
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                    </div>
+                  </div>
+                </article>
+              );
+            })}
+
+            {!showArchived && (
+              <article className="cc-habit-empty-card">
+                <span
+                  style={{
+                    width: 40,
+                    height: 40,
+                    borderRadius: '50%',
+                    background: '#EAF7EC',
+                    color: '#2E8B57',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <Sprout size={20} />
+                </span>
+                <div style={{ fontSize: 14, fontWeight: 750, color: '#2B243B' }}>
+                  Ready for another ritual?
+                </div>
+                <div style={{ fontSize: 12, color: '#71717A' }}>
+                  Small daily habits compound into lasting momentum.
+                </div>
+                <button
+                  type="button"
+                  className="cc-btn-secondary"
+                  onClick={() => {
+                    setEditingHabit(null);
+                    setIsModalOpen(true);
+                  }}
+                >
+                  <Plus size={14} /> Add New Habit
+                </button>
+              </article>
+            )}
+          </div>
       )}
 
-      {/* Add / Edit Habit Modal */}
       <AddHabitModal
         isOpen={isModalOpen}
         onClose={() => {

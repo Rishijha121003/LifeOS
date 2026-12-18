@@ -1,12 +1,10 @@
 export type GoalStatus = 'active' | 'completed' | 'archived';
-export type MilestoneStatus = 'NOT_STARTED' | 'IN_PROGRESS' | 'COMPLETED' | 'BLOCKED';
 
 export interface GoalMilestone {
   id: number;
   goal_id: number;
   title: string;
   completed: boolean;
-  status?: MilestoneStatus;
   due_date?: string | null; // YYYY-MM-DD
   order_index: number;
   created_at: string;
@@ -39,7 +37,6 @@ export interface GoalDetail extends Goal {
 
 export interface GoalMilestoneCreatePayload {
   title: string;
-  status?: MilestoneStatus;
   due_date?: string | null;
   order_index?: number;
 }
@@ -47,7 +44,6 @@ export interface GoalMilestoneCreatePayload {
 export interface GoalMilestoneUpdatePayload {
   title?: string;
   completed?: boolean;
-  status?: MilestoneStatus;
   due_date?: string | null;
   order_index?: number;
 }
